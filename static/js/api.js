@@ -1,0 +1,92 @@
+const API = (() => {
+  async function request(path, options = {}) {
+    const config = {
+      credentials: "same-origin",
+      ...options,
+      headers: {
+        ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+        ...(options.headers || {}),
+      },
+    };
+
+    const res = await fetch(path, config);
+    const contentType = res.headers.get("content-type") || "";
+    const data = contentType.includes("application/json") ? await res.json() : null;
+
+    if (!res.ok) {
+      const msg = (data && data.error) || `HTTP-Fehler ${res.status}`;
+      const err = new Error(msg);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  return {
+    getDashboard: () => request("/api/dashboard"),
+    getAuthStatus: () => request("/api/auth/status"),
+    login: (password) =>
+      request("/api/auth/login", { method: "POST", body: JSON.stringify({ password }) }),
+    logout: () => request("/api/auth/logout", { method: "POST" }),
+    updatePassword: (payload) =>
+      request("/api/auth/password", { method: "PUT", body: JSON.stringify(payload) }),
+    updateSettings: (payload) =>
+      request("/api/settings", { method: "PUT", body: JSON.stringify(payload) }),
+    exportData: () => request("/api/export"),
+    importData: (payload) =>
+      request("/api/import", { method: "POST", body: JSON.stringify(payload) }),
+    createCategory: (payload) =>
+      request("/api/categories", { method: "POST", body: JSON.stringify(payload) }),
+    updateCategory: (id, payload) =>
+      request(`/api/categories/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+    deleteCategory: (id) => request(`/api/categories/${id}`, { method: "DELETE" }),
+    reorderCategories: (ids) =>
+      request("/api/categories/reorder", { method: "PUT", body: JSON.stringify({ ids }) }),
+    createLink: (payload) =>
+      request("/api/links", { method: "POST", body: JSON.stringify(payload) }),
+    updateLink: (id, payload) =>
+      request(`/api/links/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+    deleteLink: (id) => request(`/api/links/${id}`, { method: "DELETE" }),
+    reorderLinks: (items) =>
+      request("/api/links/reorder", { method: "PUT", body: JSON.stringify({ items }) }),
+    listIcons: () => request("/api/icons"),
+    uploadIcon: (file) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return request("/api/icons/upload", { method: "POST", body: fd });
+    },
+    fetchFavicon: (url) =>
+      request("/api/icons/fetch-favicon", { method: "POST", body: JSON.stringify({ url }) }),
+    searchSelfhstIcons: ({ q = "", category = "", offset = 0, limit = 60, refresh = false } = {}) => {
+      const params = new URLSearchParams();
+      if (q) params.set("q", q);
+      if (category) params.set("category", category);
+      if (offset > 0) params.set("offset", String(offset));
+      if (limit > 0) params.set("limit", String(limit));
+      if (refresh) params.set("refresh", "true");
+      const qs = params.toString();
+      return request(`/api/icons/selfhst${qs ? `?${qs}` : ""}`);
+    },
+    importSelfhstIcon: (payload) =>
+      request("/api/icons/selfhst/import", { method: "POST", body: JSON.stringify(payload) }),
+    deleteIcon: (filename) => request(`/api/icons/${encodeURIComponent(filename)}`, { method: "DELETE" }),
+    uploadBackground: (file) => {
+      const fd = new FormData();
+      fd.append("file", file);
+      return request("/api/backgrounds/upload", { method: "POST", body: fd });
+    },
+  };
+})();
+
+function showToast(message, type = "success") {
+  const container = document.getElementById("toast-container");
+  if (!container) return;
+  const el = document.createElement("div");
+  el.className = `toast toast-${type}`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = "0";
+    setTimeout(() => el.remove(), 220);
+  }, 3200);
+}

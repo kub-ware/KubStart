@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Einstellungen – KubStart</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="page-settings">
+  <div id="bg-layer" class="bg-layer" aria-hidden="true"></div>
+  <div id="bg-overlay" class="bg-overlay" aria-hidden="true"></div>
+
+  <!-- Login-Ansicht (nur sichtbar, wenn Passwortschutz aktiv und nicht eingeloggt) -->
+  <div id="login-screen" class="login-screen hidden">
+    <div class="card login-card">
+      <div class="login-icon">🔒</div>
+      <h2>Einstellungen geschützt</h2>
+      <p class="muted">Bitte gib dein Admin-Passwort ein, um die Startseite zu bearbeiten.</p>
+      <form id="login-form" class="form-stack">
+        <div class="field">
+          <label for="login-password">Passwort</label>
+          <input type="password" id="login-password" required autofocus placeholder="Passwort eingeben">
+        </div>
+        <div id="login-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-accent btn-full">Anmelden</button>
+      </form>
+      <a href="/" class="btn btn-ghost btn-full mt-sm">&larr; Zurück zur Startseite</a>
+    </div>
+  </div>
+
+  <!-- Haupt-Einstellungsbereich -->
+  <div id="settings-shell" class="app-shell settings-shell hidden">
+    <header class="settings-header">
+      <div class="settings-header-left">
+        <a href="/" class="btn btn-ghost">
+          &larr; Startseite
+        </a>
+        <h1>Einstellungen</h1>
+      </div>
+      <div class="settings-header-right">
+        <button id="logout-btn" class="btn btn-ghost hidden">Abmelden</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="links" role="tab">Links &amp; Kategorien</button>
+      <button class="tab" data-tab="design" role="tab">Design &amp; Darstellung</button>
+      <button class="tab" data-tab="search" role="tab">Suche</button>
+      <button class="tab" data-tab="security" role="tab">Sicherheit &amp; Backup</button>
+    </nav>
+
+    <!-- Tab 1: Links & Kategorien -->
+    <section id="tab-links" class="tab-panel active">
+      <div class="panel-toolbar">
+        <div>
+          <h2>Kategorien &amp; Anwendungen</h2>
+          <p class="muted">Ziehe Kategorien oder Links per Drag-and-Drop an die gewünschte Position – auch zwischen Kategorien.</p>
+        </div>
+        <div class="toolbar-actions">
+          <button id="add-category-btn" class="btn btn-ghost">+ Kategorie</button>
+          <button id="add-link-btn" class="btn btn-accent">+ Neuer Link</button>
+        </div>
+      </div>
+
+      <div id="categories-manager" class="categories-manager"></div>
+    </section>
+
+    <!-- Tab 2: Design & Darstellung -->
+    <section id="tab-design" class="tab-panel">
+      <form id="design-form" class="settings-grid">
+        <div class="card">
+          <h3>Allgemein</h3>
+          <div class="form-stack">
+            <div class="field">
+              <label for="set-title">Seitentitel</label>
+              <input type="text" id="set-title" maxlength="80" placeholder="KubStart">
+            </div>
+            <div class="field">
+              <label for="set-subtitle">Untertitel</label>
+              <input type="text" id="set-subtitle" maxlength="120" placeholder="Homelab Dashboard">
+            </div>
+            <label class="toggle-row">
+              <span>Uhrzeit &amp; Datum im Header anzeigen</span>
+              <input type="checkbox" id="set-show-clock">
+            </label>
+            <label class="toggle-row">
+              <span>Links standardmäßig in neuem Tab öffnen</span>
+              <input type="checkbox" id="set-new-tab">
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Theme &amp; Akzentfarbe</h3>
+          <div class="form-stack">
+            <div class="field">
+              <label>Farbschema</label>
+              <div class="segmented" id="theme-segmented">
+                <button type="button" data-theme-opt="dark">Dunkel</button>
+                <button type="button" data-theme-opt="light">Hell</button>
+                <button type="button" data-theme-opt="system">System</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="set-accent">Akzentfarbe</label>
+              <div class="color-picker-row">
+                <input type="color" id="set-accent" value="#3b82f6">
+                <div class="color-swatches" id="color-swatches">
+                  <button type="button" class="swatch" data-color="#3b82f6" style="background:#3b82f6" title="Blau"></button>
+                  <button type="button" class="swatch" data-color="#6366f1" style="background:#6366f1" title="Indigo"></button>
+                  <button type="button" class="swatch" data-color="#8b5cf6" style="background:#8b5cf6" title="Violett"></button>
+                  <button type="button" class="swatch" data-color="#10b981" style="background:#10b981" title="Smaragd"></button>
+                  <button type="button" class="swatch" data-color="#06b6d4" style="background:#06b6d4" title="Cyan"></button>
+                  <button type="button" class="swatch" data-color="#f59e0b" style="background:#f59e0b" title="Amber"></button>
+                  <button type="button" class="swatch" data-color="#ef4444" style="background:#ef4444" title="Rot"></button>
+                  <button type="button" class="swatch" data-color="#ec4899" style="background:#ec4899" title="Pink"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Layout &amp; Kacheln</h3>
+          <div class="form-stack">
+            <div class="field">
+              <label>Kachelgröße</label>
+              <div class="segmented" id="tile-size-segmented">
+                <button type="button" data-size-opt="compact">Kompakt</button>
+                <button type="button" data-size-opt="medium">Mittel</button>
+                <button type="button" data-size-opt="large">Groß</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="set-columns">Spalten pro Zeile</label>
+              <select id="set-columns">
+                <option value="auto">Automatisch (responsiv)</option>
+                <option value="2">2 Spalten</option>
+                <option value="3">3 Spalten</option>
+                <option value="4">4 Spalten</option>
+                <option value="5">5 Spalten</option>
+                <option value="6">6 Spalten</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Hintergrund</h3>
+          <div class="form-stack">
+            <div class="field">
+              <label>Hintergrund-Typ</label>
+              <div class="segmented" id="bg-type-segmented">
+                <button type="button" data-bg-opt="none">Einfarbig</button>
+                <button type="button" data-bg-opt="gradient">Verlauf</button>
+                <button type="button" data-bg-opt="image">Eigenes Bild</button>
+              </div>
+            </div>
+
+            <div id="bg-gradient-picker" class="field">
+              <label>Verlauf wählen</label>
+              <div class="gradient-grid" id="gradient-grid">
+                <button type="button" class="gradient-chip" data-gradient="aurora">Aurora</button>
+                <button type="button" class="gradient-chip" data-gradient="midnight">Midnight</button>
+                <button type="button" class="gradient-chip" data-gradient="ocean">Ocean</button>
+                <button type="button" class="gradient-chip" data-gradient="emerald">Emerald</button>
+                <button type="button" class="gradient-chip" data-gradient="sunset">Sunset</button>
+                <button type="button" class="gradient-chip" data-gradient="carbon">Carbon</button>
+              </div>
+            </div>
+
+            <div id="bg-image-picker" class="field hidden">
+              <label>Hintergrundbild hochladen</label>
+              <div class="upload-inline">
+                <input type="file" id="bg-upload-input" accept="image/*" class="hidden">
+                <button type="button" id="bg-upload-btn" class="btn btn-ghost">Bild auswählen…</button>
+                <span id="bg-current-label" class="muted small"></span>
+              </div>
+              <div class="range-field mt-sm">
+                <label for="set-bg-blur">Unschärfe: <strong id="bg-blur-val">0</strong> px</label>
+                <input type="range" id="set-bg-blur" min="0" max="24" step="1" value="0">
+              </div>
+              <div class="range-field">
+                <label for="set-bg-opacity">Abdunklung: <strong id="bg-opacity-val">45</strong>%</label>
+                <input type="range" id="set-bg-opacity" min="0" max="90" step="5" value="45">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="full-span form-actions-bar">
+          <button type="submit" class="btn btn-accent">Design speichern</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Tab 3: Suche -->
+    <section id="tab-search" class="tab-panel">
+      <form id="search-settings-form" class="card narrow-card">
+        <h3>Suchleiste &amp; Websuche</h3>
+        <div class="form-stack">
+          <label class="toggle-row">
+            <span>Suchleiste auf der Startseite anzeigen</span>
+            <input type="checkbox" id="set-search-enabled">
+          </label>
+          <div class="field">
+            <label for="set-search-engine">Standard-Anbieter in der Suchleiste</label>
+            <select id="set-search-engine">
+              <optgroup label="Suchmaschinen">
+                <option value="duckduckgo">DuckDuckGo</option>
+                <option value="google">Google</option>
+                <option value="startpage">Startpage</option>
+                <option value="brave">Brave Search</option>
+                <option value="kagi">Kagi</option>
+                <option value="custom">Benutzerdefinierte URL</option>
+              </optgroup>
+              <optgroup label="KI-Assistenten">
+                <option value="chatgpt">ChatGPT</option>
+                <option value="claude">Claude</option>
+                <option value="gemini">Gemini</option>
+                <option value="antigravity">Antigravity</option>
+              </optgroup>
+            </select>
+            <span class="muted small">ChatGPT, Claude, Gemini und Antigravity stehen außerdem jederzeit direkt als Schnellauswahl in der Suchleiste bereit (auch über <code>!gpt</code>, <code>!claude</code>, <code>!gemini</code>, <code>!agy</code>).</span>
+          </div>
+          <div id="custom-search-url-wrap" class="field hidden">
+            <label for="set-search-custom">Such-URL (verwende <code>{query}</code> als Platzhalter)</label>
+            <input type="url" id="set-search-custom" placeholder="https://searx.local/search?q={query}">
+          </div>
+          <div class="form-actions-bar">
+            <button type="submit" class="btn btn-accent">Sucheinstellungen speichern</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- Tab 4: Sicherheit & Backup -->
+    <section id="tab-security" class="tab-panel">
+      <div class="settings-grid">
+        <div class="card">
+          <h3>Passwortschutz</h3>
+          <p id="auth-status-text" class="muted"></p>
+          <form id="password-form" class="form-stack mt-sm">
+            <div id="current-pw-wrap" class="field hidden">
+              <label for="pw-current">Aktuelles Passwort</label>
+              <input type="password" id="pw-current" autocomplete="current-password">
+            </div>
+            <div class="field">
+              <label for="pw-new">Neues Passwort (mind. 4 Zeichen)</label>
+              <input type="password" id="pw-new" autocomplete="new-password" placeholder="Neues Passwort">
+            </div>
+            <div class="field">
+              <label for="pw-confirm">Neues Passwort bestätigen</label>
+              <input type="password" id="pw-confirm" autocomplete="new-password" placeholder="Passwort wiederholen">
+            </div>
+            <div class="btn-row">
+              <button type="submit" class="btn btn-accent" id="pw-save-btn">Passwortschutz aktivieren</button>
+              <button type="button" class="btn btn-danger hidden" id="pw-disable-btn">Schutz deaktivieren</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Backup &amp; Wiederherstellung</h3>
+          <p class="muted">Exportiere alle Kategorien, Links und Design-Einstellungen als JSON-Datei oder spiele ein Backup ein.</p>
+          <div class="form-stack mt-sm">
+            <button type="button" id="export-btn" class="btn btn-ghost">JSON-Backup herunterladen</button>
+            <input type="file" id="import-input" accept="application/json,.json" class="hidden">
+            <button type="button" id="import-btn" class="btn btn-ghost">JSON-Backup importieren…</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal: Kategorie erstellen / bearbeiten -->
+  <div id="category-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal card">
+      <div class="modal-header">
+        <h3 id="cat-modal-title">Neue Kategorie</h3>
+        <button type="button" class="modal-close" data-close-modal="category-modal">&times;</button>
+      </div>
+      <form id="category-form" class="form-stack">
+        <input type="hidden" id="cat-id">
+        <div class="field">
+          <label for="cat-name">Name</label>
+          <input type="text" id="cat-name" required maxlength="60" placeholder="z. B. Homelab, Medien, Netzwerk">
+        </div>
+        <div class="field">
+          <label for="cat-icon">Emoji / Symbol (optional)</label>
+          <input type="text" id="cat-icon" maxlength="8" placeholder="z. B. 🖥️, 🎬, 🌐">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="category-modal">Abbrechen</button>
+          <button type="submit" class="btn btn-accent">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Link erstellen / bearbeiten -->
+  <div id="link-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg card">
+      <div class="modal-header">
+        <h3 id="link-modal-title">Neuer Link</h3>
+        <button type="button" class="modal-close" data-close-modal="link-modal">&times;</button>
+      </div>
+      <form id="link-form" class="form-stack">
+        <input type="hidden" id="link-id">
+        <div class="two-col">
+          <div class="field">
+            <label for="link-title">Titel *</label>
+            <input type="text" id="link-title" required maxlength="80" placeholder="z. B. Proxmox VE">
+          </div>
+          <div class="field">
+            <label for="link-category">Kategorie *</label>
+            <select id="link-category" required></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="link-url">URL *</label>
+          <div class="input-with-btn">
+            <input type="url" id="link-url" required placeholder="https://proxmox.local:8006">
+            <button type="button" id="fetch-favicon-btn" class="btn btn-ghost" title="Favicon automatisch von dieser URL laden">
+              Favicon abrufen
+            </button>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="field">
+            <label for="link-description">Beschreibung (optional)</label>
+            <input type="text" id="link-description" maxlength="120" placeholder="z. B. Virtualisierung &amp; Cluster">
+          </div>
+          <div class="field">
+            <label for="link-new-tab">Öffnen in</label>
+            <select id="link-new-tab">
+              <option value="inherit">Standard (globale Einstellung)</option>
+              <option value="true">Immer in neuem Tab</option>
+              <option value="false">Immer im gleichen Tab</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Icon-Konfiguration -->
+        <div class="icon-config-box">
+          <div class="icon-config-top">
+            <div class="field">
+              <label>Anwendungs-Icon</label>
+              <div class="segmented" id="icon-type-segmented">
+                <button type="button" data-icon-opt="selfhst">selfh.st</button>
+                <button type="button" data-icon-opt="upload">Hochladen</button>
+                <button type="button" data-icon-opt="gallery">Bibliothek</button>
+                <button type="button" data-icon-opt="url">Bild-URL</button>
+                <button type="button" data-icon-opt="initials">Initialen</button>
+              </div>
+            </div>
+            <div class="link-preview-wrap">
+              <span class="muted small">Vorschau</span>
+              <div id="link-live-preview" class="link-card preview-card"></div>
+            </div>
+          </div>
+
+          <div id="icon-panel-selfhst" class="icon-panel hidden">
+            <div class="selfhst-toolbar">
+              <input
+                type="search"
+                id="selfhst-search"
+                class="selfhst-search-input"
+                placeholder="Icons suchen… (z. B. proxmox, jellyfin, docker)"
+                autocomplete="off"
+              >
+              <select id="selfhst-category" class="selfhst-category-select hidden" aria-label="Kategorie filtern">
+                <option value="">Alle Kategorien</option>
+              </select>
+              <div class="segmented selfhst-variant-segmented" id="selfhst-variant-segmented" title="Farbvariante">
+                <button type="button" data-variant="default" class="active">Standard</button>
+                <button type="button" data-variant="light">Hell</button>
+                <button type="button" data-variant="dark">Dunkel</button>
+              </div>
+              <button type="button" id="selfhst-refresh-btn" class="btn btn-ghost btn-sm" title="Katalog von selfh.st/icons aktualisieren">
+                ↻
+              </button>
+            </div>
+            <div class="selfhst-meta-bar">
+              <div class="selfhst-status-wrap">
+                <span id="selfhst-status" class="muted small">Katalog wird geladen…</span>
+                <a href="https://selfh.st/icons/" target="_blank" rel="noopener noreferrer" class="selfhst-source-link">selfh.st/icons ↗</a>
+              </div>
+              <label class="selfhst-save-toggle" title="Lädt das Icon auf deinen Server herunter, damit es auch offline verfügbar ist">
+                <input type="checkbox" id="selfhst-save-local" checked>
+                <span>Lokal speichern</span>
+              </label>
+            </div>
+            <div id="selfhst-grid" class="selfhst-grid"></div>
+            <div id="selfhst-more-wrap" class="selfhst-more-wrap hidden">
+              <button type="button" id="selfhst-load-more" class="btn btn-ghost btn-sm">Mehr laden</button>
+            </div>
+          </div>
+
+          <div id="icon-panel-upload" class="icon-panel">
+            <div id="icon-dropzone" class="dropzone">
+              <input type="file" id="icon-file-input" accept="image/png,image/svg+xml,image/webp,image/jpeg,image/gif,image/x-icon,.ico,.svg,.png,.webp,.jpg,.jpeg" class="hidden">
+              <p><strong>Icon hierher ziehen</strong> oder <button type="button" id="icon-browse-btn" class="link-btn">Datei auswählen</button></p>
+              <span class="muted small">PNG, SVG, WebP, JPG, GIF oder ICO (max. 5 MB)</span>
+            </div>
+          </div>
+
+          <div id="icon-panel-gallery" class="icon-panel hidden">
+            <div id="icon-gallery-grid" class="icon-gallery-grid"></div>
+          </div>
+
+          <div id="icon-panel-url" class="icon-panel hidden">
+            <div class="field">
+              <label for="link-icon-url">Externe Icon-URL</label>
+              <input type="url" id="link-icon-url" placeholder="https://cdn.jsdelivr.net/gh/selfhst/icons@main/svg/proxmox.svg">
+            </div>
+          </div>
+
+          <div id="icon-panel-initials" class="icon-panel hidden">
+            <div class="field">
+              <label for="link-icon-initials">Eigene Buchstaben / Emoji (leer = automatisch aus Titel)</label>
+              <input type="text" id="link-icon-initials" maxlength="4" placeholder="z. B. PX oder 🚀">
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="link-modal">Abbrechen</button>
+          <button type="submit" class="btn btn-accent">Link speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/theme.js"></script>
+  <script src="/static/js/settings.js"></script>
+</body>
+</html>
