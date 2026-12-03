@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 pub struct PublicSettings {
     pub site_title: String,
     pub site_subtitle: String,
+    #[serde(default = "default_layout")]
+    pub layout: String,
     pub theme: String,
     pub accent_color: String,
     pub tile_size: String,
@@ -20,16 +22,21 @@ pub struct PublicSettings {
     pub auth_enabled: bool,
 }
 
+fn default_layout() -> String {
+    "terminal".to_string()
+}
+
 impl Default for PublicSettings {
     fn default() -> Self {
         Self {
             site_title: "KubStart".to_string(),
             site_subtitle: "Homelab Dashboard".to_string(),
-            theme: "dark".to_string(),
-            accent_color: "#3b82f6".to_string(),
+            layout: default_layout(),
+            theme: "ukiyo".to_string(),
+            accent_color: "#c84b6b".to_string(),
             tile_size: "medium".to_string(),
             columns: "auto".to_string(),
-            background_type: "gradient".to_string(),
+            background_type: "none".to_string(),
             background_value: "aurora".to_string(),
             background_blur: 0,
             background_opacity: 0.45,
@@ -47,6 +54,7 @@ impl Default for PublicSettings {
 pub struct UpdateSettingsRequest {
     pub site_title: Option<String>,
     pub site_subtitle: Option<String>,
+    pub layout: Option<String>,
     pub theme: Option<String>,
     pub accent_color: Option<String>,
     pub tile_size: Option<String>,
@@ -102,6 +110,8 @@ pub struct LinkItem {
     pub icon_value: String,
     pub position: i64,
     pub open_in_new_tab: Option<bool>,
+    #[serde(default)]
+    pub healthcheck_enabled: bool,
     pub created_at: String,
 }
 
@@ -117,6 +127,8 @@ pub struct CreateLinkRequest {
     #[serde(default)]
     pub icon_value: String,
     pub open_in_new_tab: Option<bool>,
+    #[serde(default)]
+    pub healthcheck_enabled: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -128,6 +140,7 @@ pub struct UpdateLinkRequest {
     pub icon_type: Option<String>,
     pub icon_value: Option<String>,
     pub open_in_new_tab: Option<Option<bool>>,
+    pub healthcheck_enabled: Option<bool>,
 }
 
 fn default_icon_type() -> String {
@@ -147,10 +160,75 @@ pub struct ReorderLinksRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomBang {
+    pub id: i64,
+    pub trigger: String,
+    pub label: String,
+    pub url_template: String,
+    pub description: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CreateBangRequest {
+    pub trigger: String,
+    pub label: String,
+    pub url_template: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpdateBangRequest {
+    pub trigger: Option<String>,
+    pub label: Option<String>,
+    pub url_template: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LinkHealthStatus {
+    pub link_id: i64,
+    pub status: String, // "up" | "down"
+    pub latency_ms: Option<u64>,
+    pub status_code: Option<u16>,
+    pub checked_at: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct BookmarkImportCategory {
+    pub name: String,
+    #[serde(default)]
+    pub icon: String,
+    pub links: Vec<BookmarkImportLink>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct BookmarkImportLink {
+    pub title: String,
+    pub url: String,
+    #[serde(default)]
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct BookmarkImportRequest {
+    pub categories: Vec<BookmarkImportCategory>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BookmarkImportResponse {
+    pub imported_categories: usize,
+    pub imported_links: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DashboardResponse {
     pub settings: PublicSettings,
     pub categories: Vec<Category>,
     pub links: Vec<LinkItem>,
+    #[serde(default)]
+    pub custom_bangs: Vec<CustomBang>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -188,6 +266,17 @@ pub struct ExportPayload {
     pub exported_at: String,
     pub settings: PublicSettings,
     pub categories: Vec<ExportCategory>,
+    #[serde(default)]
+    pub custom_bangs: Vec<ExportBang>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExportBang {
+    pub trigger: String,
+    pub label: String,
+    pub url_template: String,
+    #[serde(default)]
+    pub description: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -212,4 +301,6 @@ pub struct ExportLink {
     #[serde(default)]
     pub icon_value: String,
     pub open_in_new_tab: Option<bool>,
+    #[serde(default)]
+    pub healthcheck_enabled: bool,
 }

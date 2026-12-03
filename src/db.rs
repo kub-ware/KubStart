@@ -7,9 +7,10 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::error::{AppError, AppResult};
 use crate::models::{
-    Category, CreateCategoryRequest, CreateLinkRequest, ExportCategory, ExportLink, ExportPayload,
-    LinkItem, PublicSettings, ReorderLinkEntry, UpdateCategoryRequest, UpdateLinkRequest,
-    UpdateSettingsRequest,
+    BookmarkImportRequest, BookmarkImportResponse, Category, CreateBangRequest,
+    CreateCategoryRequest, CreateLinkRequest, CustomBang, ExportBang, ExportCategory, ExportLink,
+    ExportPayload, LinkItem, PublicSettings, ReorderLinkEntry, UpdateBangRequest,
+    UpdateCategoryRequest, UpdateLinkRequest, UpdateSettingsRequest,
 };
 
 #[derive(Clone)]
@@ -71,6 +72,16 @@ impl Database {
                 icon_value TEXT NOT NULL DEFAULT '',
                 position INTEGER NOT NULL DEFAULT 0,
                 open_in_new_tab INTEGER,
+                healthcheck_enabled INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS custom_bangs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                trigger TEXT NOT NULL UNIQUE,
+                label TEXT NOT NULL,
+                url_template TEXT NOT NULL,
+                description TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             );
 
@@ -86,6 +97,26 @@ impl Database {
             ",
         )?;
 
+        // Migration für bestehende Datenbanken ohne healthcheck_enabled-Spalte
+        let has_hc_col: bool = {
+            let mut stmt = conn.prepare("PRAGMA table_info(links)")?;
+            let cols = stmt.query_map([], |row| row.get::<_, String>(1))?;
+            let mut found = false;
+            for col in cols {
+                if col? == "healthcheck_enabled" {
+                    found = true;
+                    break;
+                }
+            }
+            found
+        };
+        if !has_hc_col {
+            conn.execute(
+                "ALTER TABLE links ADD COLUMN healthcheck_enabled INTEGER NOT NULL DEFAULT 0",
+                [],
+            )?;
+        }
+
         drop(conn);
         self.ensure_default_settings()?;
         self.seed_if_empty()?;
@@ -97,6 +128,7 @@ impl Database {
         let entries: Vec<(&str, String)> = vec![
             ("site_title", defaults.site_title),
             ("site_subtitle", defaults.site_subtitle),
+            ("layout", defaults.layout),
             ("theme", defaults.theme),
             ("accent_color", defaults.accent_color),
             ("tile_size", defaults.tile_size),
@@ -245,6 +277,7 @@ impl Database {
                 .get("site_subtitle")
                 .cloned()
                 .unwrap_or(def.site_subtitle),
+            layout: map.get("layout").cloned().unwrap_or(def.layout),
             theme: map.get("theme").cloned().unwrap_or(def.theme),
             accent_color: map.get("accent_color").cloned().unwrap_or(def.accent_color),
             tile_size: map.get("tile_size").cloned().unwrap_or(def.tile_size),
@@ -301,8 +334,17 @@ impl Database {
         if let Some(v) = req.site_subtitle {
             updates.push(("site_subtitle", v.trim().to_string()));
         }
+        if let Some(v) = req.layout {
+            if !matches!(v.as_str(), "terminal" | "classic") {
+                return Err(AppError::bad_request("Ungültiges Layout"));
+            }
+            updates.push(("layout", v));
+        }
         if let Some(v) = req.theme {
-            if !matches!(v.as_str(), "dark" | "light" | "system") {
+            if !matches!(
+                v.as_str(),
+                "ukiyo" | "amber" | "mint" | "ice" | "paper" | "dark" | "light" | "system"
+            ) {
                 return Err(AppError::bad_request("Ungültiges Theme"));
             }
             updates.push(("theme", v));
@@ -581,12 +623,13 @@ impl Database {
     pub fn list_links(&self) -> AppResult<Vec<LinkItem>> {
         let conn = self.conn.lock().expect("DB lock poisoned");
         let mut stmt = conn.prepare(
-            "SELECT id, category_id, title, url, description, icon_type, icon_value, position, open_in_new_tab, created_at
+            "SELECT id, category_id, title, url, description, icon_type, icon_value, position, open_in_new_tab, healthcheck_enabled, created_at
              FROM links
              ORDER BY category_id ASC, position ASC, id ASC",
         )?;
         let rows = stmt.query_map([], |row| {
             let new_tab: Option<i64> = row.get(8)?;
+            let hc: i64 = row.get(9)?;
             Ok(LinkItem {
                 id: row.get(0)?,
                 category_id: row.get(1)?,
@@ -597,9 +640,23 @@ impl Database {
                 icon_value: row.get(6)?,
                 position: row.get(7)?,
                 open_in_new_tab: new_tab.map(|v| v != 0),
-                created_at: row.get(9)?,
+                healthcheck_enabled: hc != 0,
+                created_at: row.get(10)?,
             })
         })?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row?);
+        }
+        Ok(items)
+    }
+
+    pub fn list_healthcheck_links(&self) -> AppResult<Vec<(i64, String)>> {
+        let conn = self.conn.lock().expect("DB lock poisoned");
+        let mut stmt = conn.prepare(
+            "SELECT id, url FROM links WHERE healthcheck_enabled = 1 ORDER BY id ASC",
+        )?;
+        let rows = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?;
         let mut items = Vec::new();
         for row in rows {
             items.push(row?);
@@ -638,10 +695,11 @@ impl Database {
         let description = req.description.trim().to_string();
         let icon_value = req.icon_value.trim().to_string();
         let new_tab_int = req.open_in_new_tab.map(|b| if b { 1i64 } else { 0i64 });
+        let hc_int = if req.healthcheck_enabled { 1i64 } else { 0i64 };
 
         conn.execute(
-            "INSERT INTO links (category_id, title, url, description, icon_type, icon_value, position, open_in_new_tab, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO links (category_id, title, url, description, icon_type, icon_value, position, open_in_new_tab, healthcheck_enabled, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 req.category_id,
                 title,
@@ -651,6 +709,7 @@ impl Database {
                 icon_value,
                 next_pos,
                 new_tab_int,
+                hc_int,
                 now
             ],
         )?;
@@ -666,6 +725,7 @@ impl Database {
             icon_value,
             position: next_pos,
             open_in_new_tab: req.open_in_new_tab,
+            healthcheck_enabled: req.healthcheck_enabled,
             created_at: now,
         })
     }
@@ -673,11 +733,12 @@ impl Database {
     pub fn update_link(&self, id: i64, req: UpdateLinkRequest) -> AppResult<LinkItem> {
         let conn = self.conn.lock().expect("DB lock poisoned");
         let mut current: LinkItem = conn.query_row(
-            "SELECT id, category_id, title, url, description, icon_type, icon_value, position, open_in_new_tab, created_at
+            "SELECT id, category_id, title, url, description, icon_type, icon_value, position, open_in_new_tab, healthcheck_enabled, created_at
              FROM links WHERE id = ?1",
             params![id],
             |row| {
                 let new_tab: Option<i64> = row.get(8)?;
+                let hc: i64 = row.get(9)?;
                 Ok(LinkItem {
                     id: row.get(0)?,
                     category_id: row.get(1)?,
@@ -688,7 +749,8 @@ impl Database {
                     icon_value: row.get(6)?,
                     position: row.get(7)?,
                     open_in_new_tab: new_tab.map(|v| v != 0),
-                    created_at: row.get(9)?,
+                    healthcheck_enabled: hc != 0,
+                    created_at: row.get(10)?,
                 })
             },
         )?;
@@ -740,14 +802,18 @@ impl Database {
         if let Some(open_in_new_tab) = req.open_in_new_tab {
             current.open_in_new_tab = open_in_new_tab;
         }
+        if let Some(healthcheck_enabled) = req.healthcheck_enabled {
+            current.healthcheck_enabled = healthcheck_enabled;
+        }
 
         let new_tab_int = current.open_in_new_tab.map(|b| if b { 1i64 } else { 0i64 });
+        let hc_int = if current.healthcheck_enabled { 1i64 } else { 0i64 };
 
         conn.execute(
             "UPDATE links
              SET category_id = ?1, title = ?2, url = ?3, description = ?4,
-                 icon_type = ?5, icon_value = ?6, position = ?7, open_in_new_tab = ?8
-             WHERE id = ?9",
+                 icon_type = ?5, icon_value = ?6, position = ?7, open_in_new_tab = ?8, healthcheck_enabled = ?9
+             WHERE id = ?10",
             params![
                 current.category_id,
                 current.title,
@@ -757,6 +823,7 @@ impl Database {
                 current.icon_value,
                 current.position,
                 new_tab_int,
+                hc_int,
                 id
             ],
         )?;
@@ -786,12 +853,251 @@ impl Database {
         Ok(())
     }
 
+    // --- Custom Bangs ---
+
+    pub fn list_bangs(&self) -> AppResult<Vec<CustomBang>> {
+        let conn = self.conn.lock().expect("DB lock poisoned");
+        let mut stmt = conn.prepare(
+            "SELECT id, trigger, label, url_template, description, created_at
+             FROM custom_bangs
+             ORDER BY trigger ASC, id ASC",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(CustomBang {
+                id: row.get(0)?,
+                trigger: row.get(1)?,
+                label: row.get(2)?,
+                url_template: row.get(3)?,
+                description: row.get(4)?,
+                created_at: row.get(5)?,
+            })
+        })?;
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row?);
+        }
+        Ok(items)
+    }
+
+    pub fn create_bang(&self, req: CreateBangRequest) -> AppResult<CustomBang> {
+        let trigger = normalize_bang_trigger(&req.trigger)?;
+        let label = req.label.trim();
+        if label.is_empty() {
+            return Err(AppError::bad_request("Name darf nicht leer sein"));
+        }
+        let url_template = req.url_template.trim();
+        validate_url_template(url_template)?;
+        let description = req.description.trim().to_string();
+        let now = Utc::now().to_rfc3339();
+
+        let conn = self.conn.lock().expect("DB lock poisoned");
+        let dup: Option<i64> = conn
+            .query_row(
+                "SELECT id FROM custom_bangs WHERE trigger = ?1",
+                params![&trigger],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if dup.is_some() {
+            return Err(AppError::bad_request(format!(
+                "Der Befehl „{trigger}“ existiert bereits"
+            )));
+        }
+
+        conn.execute(
+            "INSERT INTO custom_bangs (trigger, label, url_template, description, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![trigger, label, url_template, description, now],
+        )?;
+        let id = conn.last_insert_rowid();
+
+        Ok(CustomBang {
+            id,
+            trigger,
+            label: label.to_string(),
+            url_template: url_template.to_string(),
+            description,
+            created_at: now,
+        })
+    }
+
+    pub fn update_bang(&self, id: i64, req: UpdateBangRequest) -> AppResult<CustomBang> {
+        let conn = self.conn.lock().expect("DB lock poisoned");
+        let mut current: CustomBang = conn.query_row(
+            "SELECT id, trigger, label, url_template, description, created_at
+             FROM custom_bangs WHERE id = ?1",
+            params![id],
+            |row| {
+                Ok(CustomBang {
+                    id: row.get(0)?,
+                    trigger: row.get(1)?,
+                    label: row.get(2)?,
+                    url_template: row.get(3)?,
+                    description: row.get(4)?,
+                    created_at: row.get(5)?,
+                })
+            },
+        )?;
+
+        if let Some(trigger_raw) = req.trigger {
+            let trigger = normalize_bang_trigger(&trigger_raw)?;
+            let dup: Option<i64> = conn
+                .query_row(
+                    "SELECT id FROM custom_bangs WHERE trigger = ?1 AND id != ?2",
+                    params![&trigger, id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if dup.is_some() {
+                return Err(AppError::bad_request(format!(
+                    "Der Befehl „{trigger}“ existiert bereits"
+                )));
+            }
+            current.trigger = trigger;
+        }
+        if let Some(label) = req.label {
+            let trimmed = label.trim();
+            if trimmed.is_empty() {
+                return Err(AppError::bad_request("Name darf nicht leer sein"));
+            }
+            current.label = trimmed.to_string();
+        }
+        if let Some(url_template) = req.url_template {
+            let trimmed = url_template.trim();
+            validate_url_template(trimmed)?;
+            current.url_template = trimmed.to_string();
+        }
+        if let Some(description) = req.description {
+            current.description = description.trim().to_string();
+        }
+
+        conn.execute(
+            "UPDATE custom_bangs SET trigger = ?1, label = ?2, url_template = ?3, description = ?4 WHERE id = ?5",
+            params![
+                current.trigger,
+                current.label,
+                current.url_template,
+                current.description,
+                id
+            ],
+        )?;
+
+        Ok(current)
+    }
+
+    pub fn delete_bang(&self, id: i64) -> AppResult<()> {
+        let conn = self.conn.lock().expect("DB lock poisoned");
+        let affected = conn.execute("DELETE FROM custom_bangs WHERE id = ?1", params![id])?;
+        if affected == 0 {
+            return Err(AppError::not_found("Befehl nicht gefunden"));
+        }
+        Ok(())
+    }
+
+    // --- Browser Bookmarks Batch Import ---
+
+    pub fn import_bookmarks(
+        &self,
+        req: BookmarkImportRequest,
+    ) -> AppResult<BookmarkImportResponse> {
+        let now = Utc::now().to_rfc3339();
+        let mut conn = self.conn.lock().expect("DB lock poisoned");
+        let tx = conn.transaction()?;
+
+        // Bestehende Kategorien (lowercase Name -> id) laden
+        let mut existing_cats: HashMap<String, i64> = HashMap::new();
+        {
+            let mut stmt = tx.prepare("SELECT id, name FROM categories")?;
+            let rows = stmt.query_map([], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?;
+            for row in rows {
+                let (id, name) = row?;
+                existing_cats.insert(name.trim().to_lowercase(), id);
+            }
+        }
+
+        let mut next_cat_pos: i64 = tx.query_row(
+            "SELECT COALESCE(MAX(position) + 1, 0) FROM categories",
+            [],
+            |row| row.get(0),
+        )?;
+
+        let mut imported_categories = 0usize;
+        let mut imported_links = 0usize;
+
+        for cat in req.categories {
+            let valid_links: Vec<_> = cat
+                .links
+                .into_iter()
+                .filter(|l| {
+                    !l.title.trim().is_empty() && validate_link_url(l.url.trim()).is_ok()
+                })
+                .collect();
+            if valid_links.is_empty() {
+                continue;
+            }
+
+            let cat_name = {
+                let t = cat.name.trim();
+                if t.is_empty() { "Importiert" } else { t }
+            };
+            let key = cat_name.to_lowercase();
+            let cat_id = if let Some(&id) = existing_cats.get(&key) {
+                id
+            } else {
+                let icon = if cat.icon.trim().is_empty() {
+                    "🔖".to_string()
+                } else {
+                    cat.icon.trim().to_string()
+                };
+                tx.execute(
+                    "INSERT INTO categories (name, icon, position, collapsed, created_at) VALUES (?1, ?2, ?3, 0, ?4)",
+                    params![cat_name, icon, next_cat_pos, &now],
+                )?;
+                let id = tx.last_insert_rowid();
+                next_cat_pos += 1;
+                existing_cats.insert(key, id);
+                imported_categories += 1;
+                id
+            };
+
+            let mut next_link_pos: i64 = tx.query_row(
+                "SELECT COALESCE(MAX(position) + 1, 0) FROM links WHERE category_id = ?1",
+                params![cat_id],
+                |row| row.get(0),
+            )?;
+
+            for link in valid_links {
+                tx.execute(
+                    "INSERT INTO links (category_id, title, url, description, icon_type, icon_value, position, open_in_new_tab, healthcheck_enabled, created_at)
+                     VALUES (?1, ?2, ?3, ?4, 'initials', '', ?5, NULL, 0, ?6)",
+                    params![
+                        cat_id,
+                        link.title.trim(),
+                        link.url.trim(),
+                        link.description.trim(),
+                        next_link_pos,
+                        &now
+                    ],
+                )?;
+                next_link_pos += 1;
+                imported_links += 1;
+            }
+        }
+
+        tx.commit()?;
+        Ok(BookmarkImportResponse {
+            imported_categories,
+            imported_links,
+        })
+    }
+
     // --- Export / Import ---
 
     pub fn export_all(&self) -> AppResult<ExportPayload> {
         let settings = self.get_public_settings()?;
         let categories = self.list_categories()?;
         let links = self.list_links()?;
+        let bangs = self.list_bangs()?;
 
         let export_cats = categories
             .into_iter()
@@ -806,6 +1112,7 @@ impl Database {
                         icon_type: l.icon_type.clone(),
                         icon_value: l.icon_value.clone(),
                         open_in_new_tab: l.open_in_new_tab,
+                        healthcheck_enabled: l.healthcheck_enabled,
                     })
                     .collect();
                 ExportCategory {
@@ -817,11 +1124,22 @@ impl Database {
             })
             .collect();
 
+        let export_bangs = bangs
+            .into_iter()
+            .map(|b| ExportBang {
+                trigger: b.trigger,
+                label: b.label,
+                url_template: b.url_template,
+                description: b.description,
+            })
+            .collect();
+
         Ok(ExportPayload {
             version: 1,
             exported_at: Utc::now().to_rfc3339(),
             settings,
             categories: export_cats,
+            custom_bangs: export_bangs,
         })
     }
 
@@ -839,11 +1157,19 @@ impl Database {
                 validate_icon(&link.icon_type, &link.icon_value)?;
             }
         }
+        for bang in &payload.custom_bangs {
+            normalize_bang_trigger(&bang.trigger)?;
+            if bang.label.trim().is_empty() {
+                return Err(AppError::bad_request("Import enthält leeren Befehlsnamen"));
+            }
+            validate_url_template(bang.url_template.trim())?;
+        }
 
         // Update visual settings (do NOT overwrite auth settings via import)
         self.update_settings(UpdateSettingsRequest {
             site_title: Some(payload.settings.site_title),
             site_subtitle: Some(payload.settings.site_subtitle),
+            layout: Some(payload.settings.layout),
             theme: Some(payload.settings.theme),
             accent_color: Some(payload.settings.accent_color),
             tile_size: Some(payload.settings.tile_size),
@@ -880,9 +1206,10 @@ impl Database {
 
             for (l_pos, link) in cat.links.into_iter().enumerate() {
                 let new_tab_int = link.open_in_new_tab.map(|b| if b { 1i64 } else { 0i64 });
+                let hc_int = if link.healthcheck_enabled { 1i64 } else { 0i64 };
                 tx.execute(
-                    "INSERT INTO links (category_id, title, url, description, icon_type, icon_value, position, open_in_new_tab, created_at)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    "INSERT INTO links (category_id, title, url, description, icon_type, icon_value, position, open_in_new_tab, healthcheck_enabled, created_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
                     params![
                         cat_id,
                         link.title.trim(),
@@ -892,6 +1219,25 @@ impl Database {
                         link.icon_value.trim(),
                         l_pos as i64,
                         new_tab_int,
+                        hc_int,
+                        &now
+                    ],
+                )?;
+            }
+        }
+
+        if !payload.custom_bangs.is_empty() {
+            tx.execute("DELETE FROM custom_bangs", [])?;
+            for bang in payload.custom_bangs {
+                let trigger = normalize_bang_trigger(&bang.trigger)?;
+                tx.execute(
+                    "INSERT OR REPLACE INTO custom_bangs (trigger, label, url_template, description, created_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![
+                        trigger,
+                        bang.label.trim(),
+                        bang.url_template.trim(),
+                        bang.description.trim(),
                         &now
                     ],
                 )?;
@@ -901,6 +1247,30 @@ impl Database {
         tx.commit()?;
         Ok(())
     }
+}
+
+pub fn normalize_bang_trigger(raw: &str) -> AppResult<String> {
+    let trimmed = raw.trim().to_lowercase();
+    let bare = trimmed.strip_prefix('!').unwrap_or(&trimmed);
+    if bare.is_empty() || bare.len() > 24 {
+        return Err(AppError::bad_request(
+            "Befehlskürzel muss zwischen 1 und 24 Zeichen lang sein",
+        ));
+    }
+    if !bare
+        .bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_'))
+    {
+        return Err(AppError::bad_request(
+            "Befehlskürzel darf nur Kleinbuchstaben, Ziffern, - und _ enthalten",
+        ));
+    }
+    Ok(format!("!{bare}"))
+}
+
+pub fn validate_url_template(url_template: &str) -> AppResult<()> {
+    let test_url = url_template.replace("{query}", "test");
+    validate_link_url(&test_url)
 }
 
 pub fn validate_link_url(url: &str) -> AppResult<()> {

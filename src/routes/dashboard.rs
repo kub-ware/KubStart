@@ -21,10 +21,12 @@ pub async fn get_dashboard(State(state): State<AppState>) -> AppResult<Json<Dash
     let settings = state.db.get_public_settings()?;
     let categories = state.db.list_categories()?;
     let links = state.db.list_links()?;
+    let custom_bangs = state.db.list_bangs()?;
     Ok(Json(DashboardResponse {
         settings,
         categories,
         links,
+        custom_bangs,
     }))
 }
 
@@ -34,6 +36,10 @@ pub async fn serve_index() -> Response {
 
 pub async fn serve_settings() -> Response {
     serve_embedded("settings.html")
+}
+
+pub async fn serve_favicon() -> Response {
+    serve_embedded("img/favicon-32.png")
 }
 
 pub async fn serve_static(Path(path): Path<String>) -> Response {

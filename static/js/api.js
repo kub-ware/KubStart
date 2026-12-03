@@ -49,6 +49,16 @@ const API = (() => {
     deleteLink: (id) => request(`/api/links/${id}`, { method: "DELETE" }),
     reorderLinks: (items) =>
       request("/api/links/reorder", { method: "PUT", body: JSON.stringify({ items }) }),
+    listBangs: () => request("/api/bangs"),
+    createBang: (payload) =>
+      request("/api/bangs", { method: "POST", body: JSON.stringify(payload) }),
+    updateBang: (id, payload) =>
+      request(`/api/bangs/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+    deleteBang: (id) => request(`/api/bangs/${id}`, { method: "DELETE" }),
+    importBookmarks: (payload) =>
+      request("/api/bookmarks/import", { method: "POST", body: JSON.stringify(payload) }),
+    getHealthchecks: () => request("/api/healthchecks"),
+    refreshHealthchecks: () => request("/api/healthchecks/refresh", { method: "POST" }),
     listIcons: () => request("/api/icons"),
     uploadIcon: (file) => {
       const fd = new FormData();

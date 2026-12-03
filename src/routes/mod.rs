@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod bangs;
 pub mod categories;
 pub mod dashboard;
 pub mod links;
@@ -12,6 +13,7 @@ use tower_http::trace::TraceLayer;
 
 use crate::config::AppConfig;
 use crate::db::Database;
+use crate::healthcheck::HealthChecker;
 use crate::selfhst::SelfhstCatalog;
 
 #[derive(Clone)]
@@ -19,6 +21,7 @@ pub struct AppState {
     pub db: Database,
     pub config: AppConfig,
     pub selfhst: SelfhstCatalog,
+    pub health: HealthChecker,
 }
 
 pub fn build_router(state: AppState) -> Router {
@@ -48,6 +51,15 @@ pub fn build_router(state: AppState) -> Router {
             "/links/{id}",
             put(links::update_link).delete(links::delete_link),
         )
+        // Custom Bangs, Bookmarks Import & Healthchecks
+        .route("/bangs", get(bangs::list_bangs).post(bangs::create_bang))
+        .route(
+            "/bangs/{id}",
+            put(bangs::update_bang).delete(bangs::delete_bang),
+        )
+        .route("/bookmarks/import", post(bangs::import_bookmarks))
+        .route("/healthchecks", get(bangs::get_healthchecks))
+        .route("/healthchecks/refresh", post(bangs::refresh_healthchecks))
         // Media (Icons & Backgrounds)
         .route("/icons", get(media::list_icons))
         .route("/icons/upload", post(media::upload_icon))
@@ -62,6 +74,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/uploads/{kind}/{filename}", get(media::serve_upload))
         .route("/", get(dashboard::serve_index))
         .route("/settings", get(dashboard::serve_settings))
+        .route("/favicon.ico", get(dashboard::serve_favicon))
         .route("/static/{*path}", get(dashboard::serve_static))
         .layer(DefaultBodyLimit::max(16 * 1024 * 1024))
         .layer(TraceLayer::new_for_http())

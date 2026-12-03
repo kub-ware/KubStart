@@ -14,6 +14,9 @@ pub async fn create_link(
     Json(req): Json<CreateLinkRequest>,
 ) -> AppResult<(StatusCode, Json<LinkItem>)> {
     let created = state.db.create_link(req)?;
+    if created.healthcheck_enabled {
+        state.health.trigger_refresh();
+    }
     Ok((StatusCode::CREATED, Json(created)))
 }
 
@@ -24,6 +27,7 @@ pub async fn update_link(
     Json(req): Json<UpdateLinkRequest>,
 ) -> AppResult<Json<LinkItem>> {
     let updated = state.db.update_link(id, req)?;
+    state.health.trigger_refresh();
     Ok(Json(updated))
 }
 
@@ -33,6 +37,7 @@ pub async fn delete_link(
     Path(id): Path<i64>,
 ) -> AppResult<Json<Value>> {
     state.db.delete_link(id)?;
+    state.health.trigger_refresh();
     Ok(Json(json!({ "ok": true })))
 }
 

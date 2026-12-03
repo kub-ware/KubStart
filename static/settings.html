@@ -4,16 +4,23 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Einstellungen – KubStart</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/img/favicon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/img/favicon-180.png">
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body class="page-settings">
   <div id="bg-layer" class="bg-layer" aria-hidden="true"></div>
   <div id="bg-overlay" class="bg-overlay" aria-hidden="true"></div>
+  <div id="hud-halo" class="hud-halo" aria-hidden="true"></div>
 
   <!-- Login-Ansicht (nur sichtbar, wenn Passwortschutz aktiv und nicht eingeloggt) -->
   <div id="login-screen" class="login-screen hidden">
     <div class="card login-card">
-      <div class="login-icon">🔒</div>
+      <div class="login-brand-wrap">
+        <img src="/static/img/kubware-logo-dark.svg" alt="KUB//WARE" class="brand-logo login-brand-logo brand-logo-dark">
+        <img src="/static/img/kubware-logo-light.svg" alt="KUB//WARE" class="brand-logo login-brand-logo brand-logo-light">
+      </div>
       <h2>Einstellungen geschützt</h2>
       <p class="muted">Bitte gib dein Admin-Passwort ein, um die Startseite zu bearbeiten.</p>
       <form id="login-form" class="form-stack">
@@ -32,10 +39,24 @@
   <div id="settings-shell" class="app-shell settings-shell hidden">
     <header class="settings-header">
       <div class="settings-header-left">
-        <a href="/" class="btn btn-ghost">
+        <a href="/" class="btn btn-ghost settings-back-btn">
           &larr; Startseite
         </a>
-        <h1>Einstellungen</h1>
+        <div class="settings-title-block">
+          <div class="hud-eyebrow">
+            <span class="hud-eyebrow-deck">◈ KUBSTART // SYSTEM</span>
+            <span class="hud-eyebrow-sep">//</span>
+            <span class="hud-eyebrow-count">CONFIG</span>
+          </div>
+          <div class="settings-brand-row">
+            <a href="/" class="brand-logo-link" aria-label="KUB//WARE">
+              <img src="/static/img/kubware-logo-dark.svg" alt="KUB//WARE" class="brand-logo settings-brand-logo brand-logo-dark">
+              <img src="/static/img/kubware-logo-light.svg" alt="KUB//WARE" class="brand-logo settings-brand-logo brand-logo-light">
+            </a>
+            <span class="settings-brand-sep" aria-hidden="true">/</span>
+            <h1>Einstellungen</h1>
+          </div>
+        </div>
       </div>
       <div class="settings-header-right">
         <button id="logout-btn" class="btn btn-ghost hidden">Abmelden</button>
@@ -57,6 +78,7 @@
           <p class="muted">Ziehe Kategorien oder Links per Drag-and-Drop an die gewünschte Position – auch zwischen Kategorien.</p>
         </div>
         <div class="toolbar-actions">
+          <button type="button" id="bookmarks-toolbar-btn" class="btn btn-ghost">Lesezeichen importieren</button>
           <button id="add-category-btn" class="btn btn-ghost">+ Kategorie</button>
           <button id="add-link-btn" class="btn btn-accent">+ Neuer Link</button>
         </div>
@@ -95,25 +117,54 @@
           <div class="form-stack">
             <div class="field">
               <label>Farbschema</label>
-              <div class="segmented" id="theme-segmented">
-                <button type="button" data-theme-opt="dark">Dunkel</button>
-                <button type="button" data-theme-opt="light">Hell</button>
-                <button type="button" data-theme-opt="system">System</button>
+              <div class="theme-palette-grid" id="theme-segmented">
+                <button type="button" class="theme-palette-btn" data-theme-opt="ukiyo">
+                  <span class="theme-dots"><span class="theme-dot" style="background:#17191a"></span><span class="theme-dot" style="background:#c84b6b"></span><span class="theme-dot" style="background:#7cbaa4"></span></span>
+                  <span class="theme-palette-name">Ink &amp; Sakura</span>
+                </button>
+                <button type="button" class="theme-palette-btn" data-theme-opt="amber">
+                  <span class="theme-dots"><span class="theme-dot" style="background:#120e09"></span><span class="theme-dot" style="background:#f59e0b"></span><span class="theme-dot" style="background:#fbbf24"></span></span>
+                  <span class="theme-palette-name">Amber CRT</span>
+                </button>
+                <button type="button" class="theme-palette-btn" data-theme-opt="mint">
+                  <span class="theme-dots"><span class="theme-dot" style="background:#07100d"></span><span class="theme-dot" style="background:#10b981"></span><span class="theme-dot" style="background:#34d399"></span></span>
+                  <span class="theme-palette-name">Matrix Mint</span>
+                </button>
+                <button type="button" class="theme-palette-btn" data-theme-opt="ice">
+                  <span class="theme-dots"><span class="theme-dot" style="background:#090c12"></span><span class="theme-dot" style="background:#38bdf8"></span><span class="theme-dot" style="background:#818cf8"></span></span>
+                  <span class="theme-palette-name">Ice Slate</span>
+                </button>
+                <button type="button" class="theme-palette-btn" data-theme-opt="paper">
+                  <span class="theme-dots"><span class="theme-dot" style="background:#f3efe6"></span><span class="theme-dot" style="background:#c84b6b"></span><span class="theme-dot" style="background:#3b7a67"></span></span>
+                  <span class="theme-palette-name">Paper Mono</span>
+                </button>
+                <button type="button" class="theme-palette-btn" data-theme-opt="dark">
+                  <span class="theme-dots"><span class="theme-dot" style="background:#0b1120"></span><span class="theme-dot" style="background:#3b82f6"></span></span>
+                  <span class="theme-palette-name">Classic Dunkel</span>
+                </button>
+                <button type="button" class="theme-palette-btn" data-theme-opt="light">
+                  <span class="theme-dots"><span class="theme-dot" style="background:#f1f5f9"></span><span class="theme-dot" style="background:#3b82f6"></span></span>
+                  <span class="theme-palette-name">Classic Hell</span>
+                </button>
+                <button type="button" class="theme-palette-btn" data-theme-opt="system">
+                  <span class="theme-dots"><span class="theme-dot" style="background:#0b1120"></span><span class="theme-dot" style="background:#f1f5f9"></span></span>
+                  <span class="theme-palette-name">System</span>
+                </button>
               </div>
             </div>
             <div class="field">
               <label for="set-accent">Akzentfarbe</label>
               <div class="color-picker-row">
-                <input type="color" id="set-accent" value="#3b82f6">
+                <input type="color" id="set-accent" value="#c84b6b">
                 <div class="color-swatches" id="color-swatches">
+                  <button type="button" class="swatch" data-color="#c84b6b" style="background:#c84b6b" title="Sakura Rose"></button>
+                  <button type="button" class="swatch" data-color="#7cbaa4" style="background:#7cbaa4" title="Sage Mint"></button>
+                  <button type="button" class="swatch" data-color="#b25d96" style="background:#b25d96" title="Orchid Mauve"></button>
                   <button type="button" class="swatch" data-color="#3b82f6" style="background:#3b82f6" title="Blau"></button>
-                  <button type="button" class="swatch" data-color="#6366f1" style="background:#6366f1" title="Indigo"></button>
-                  <button type="button" class="swatch" data-color="#8b5cf6" style="background:#8b5cf6" title="Violett"></button>
+                  <button type="button" class="swatch" data-color="#38bdf8" style="background:#38bdf8" title="Ice Cyan"></button>
                   <button type="button" class="swatch" data-color="#10b981" style="background:#10b981" title="Smaragd"></button>
-                  <button type="button" class="swatch" data-color="#06b6d4" style="background:#06b6d4" title="Cyan"></button>
                   <button type="button" class="swatch" data-color="#f59e0b" style="background:#f59e0b" title="Amber"></button>
-                  <button type="button" class="swatch" data-color="#ef4444" style="background:#ef4444" title="Rot"></button>
-                  <button type="button" class="swatch" data-color="#ec4899" style="background:#ec4899" title="Pink"></button>
+                  <button type="button" class="swatch" data-color="#6366f1" style="background:#6366f1" title="Indigo"></button>
                 </div>
               </div>
             </div>
@@ -123,6 +174,13 @@
         <div class="card">
           <h3>Layout &amp; Kacheln</h3>
           <div class="form-stack">
+            <div class="field">
+              <label>Dashboard-Layout</label>
+              <div class="segmented" id="layout-segmented">
+                <button type="button" data-layout-opt="terminal">Terminal HUD</button>
+                <button type="button" data-layout-opt="classic">Classic Glass</button>
+              </div>
+            </div>
             <div class="field">
               <label>Kachelgröße</label>
               <div class="segmented" id="tile-size-segmented">
@@ -196,42 +254,76 @@
 
     <!-- Tab 3: Suche -->
     <section id="tab-search" class="tab-panel">
-      <form id="search-settings-form" class="card narrow-card">
-        <h3>Suchleiste &amp; Websuche</h3>
-        <div class="form-stack">
-          <label class="toggle-row">
-            <span>Suchleiste auf der Startseite anzeigen</span>
-            <input type="checkbox" id="set-search-enabled">
-          </label>
-          <div class="field">
-            <label for="set-search-engine">Standard-Anbieter in der Suchleiste</label>
-            <select id="set-search-engine">
-              <optgroup label="Suchmaschinen">
-                <option value="duckduckgo">DuckDuckGo</option>
-                <option value="google">Google</option>
-                <option value="startpage">Startpage</option>
-                <option value="brave">Brave Search</option>
-                <option value="kagi">Kagi</option>
-                <option value="custom">Benutzerdefinierte URL</option>
-              </optgroup>
-              <optgroup label="KI-Assistenten">
-                <option value="chatgpt">ChatGPT</option>
-                <option value="claude">Claude</option>
-                <option value="gemini">Gemini</option>
-                <option value="antigravity">Antigravity</option>
-              </optgroup>
-            </select>
-            <span class="muted small">ChatGPT, Claude, Gemini und Antigravity stehen außerdem jederzeit direkt als Schnellauswahl in der Suchleiste bereit (auch über <code>!gpt</code>, <code>!claude</code>, <code>!gemini</code>, <code>!agy</code>).</span>
+      <div class="settings-grid">
+        <form id="search-settings-form" class="card">
+          <h3>Suchleiste &amp; Websuche</h3>
+          <div class="form-stack">
+            <label class="toggle-row">
+              <span>Suchleiste auf der Startseite anzeigen</span>
+              <input type="checkbox" id="set-search-enabled">
+            </label>
+            <div class="field">
+              <label for="set-search-engine">Standard-Anbieter in der Suchleiste</label>
+              <select id="set-search-engine">
+                <optgroup label="Suchmaschinen">
+                  <option value="duckduckgo">DuckDuckGo</option>
+                  <option value="google">Google</option>
+                  <option value="startpage">Startpage</option>
+                  <option value="brave">Brave Search</option>
+                  <option value="kagi">Kagi</option>
+                  <option value="custom">Benutzerdefinierte URL</option>
+                </optgroup>
+                <optgroup label="KI-Assistenten">
+                  <option value="chatgpt">ChatGPT</option>
+                  <option value="claude">Claude</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="antigravity">Antigravity</option>
+                </optgroup>
+              </select>
+              <span class="muted small">ChatGPT, Claude, Gemini und Antigravity stehen außerdem jederzeit direkt als Schnellauswahl in der Suchleiste bereit (auch über <code>!gpt</code>, <code>!claude</code>, <code>!gemini</code>, <code>!agy</code>).</span>
+            </div>
+            <div id="custom-search-url-wrap" class="field hidden">
+              <label for="set-search-custom">Such-URL (verwende <code>{query}</code> als Platzhalter)</label>
+              <input type="url" id="set-search-custom" placeholder="https://searx.local/search?q={query}">
+            </div>
+            <div class="form-actions-bar">
+              <button type="submit" class="btn btn-accent">Sucheinstellungen speichern</button>
+            </div>
           </div>
-          <div id="custom-search-url-wrap" class="field hidden">
-            <label for="set-search-custom">Such-URL (verwende <code>{query}</code> als Platzhalter)</label>
-            <input type="url" id="set-search-custom" placeholder="https://searx.local/search?q={query}">
-          </div>
-          <div class="form-actions-bar">
-            <button type="submit" class="btn btn-accent">Sucheinstellungen speichern</button>
-          </div>
+        </form>
+
+        <div class="card">
+          <h3>Eigene !-Befehle (Custom Bangs)</h3>
+          <p class="muted small">Definiere eigene Kürzel für die <code>!</code>-Autovervollständigung (z. B. <code>!nas</code>, <code>!jira</code>, <code>!aur</code>, <code>!docs</code>). Nutze <code>{query}</code> für den Suchbegriff.</p>
+          <form id="bang-form" class="form-stack mt-sm">
+            <input type="hidden" id="bang-id">
+            <div class="two-col">
+              <div class="field">
+                <label for="bang-trigger">Kürzel *</label>
+                <input type="text" id="bang-trigger" required maxlength="25" placeholder="z. B. !nas oder !aur">
+              </div>
+              <div class="field">
+                <label for="bang-label">Name *</label>
+                <input type="text" id="bang-label" required maxlength="40" placeholder="z. B. Arch AUR">
+              </div>
+            </div>
+            <div class="field">
+              <label for="bang-url">URL-Vorlage *</label>
+              <input type="url" id="bang-url" required placeholder="https://aur.archlinux.org/packages?K={query}">
+            </div>
+            <div class="field">
+              <label for="bang-desc">Beschreibung (optional)</label>
+              <input type="text" id="bang-desc" maxlength="80" placeholder="z. B. Pakete im Arch User Repository suchen">
+            </div>
+            <div class="btn-row">
+              <button type="submit" id="bang-save-btn" class="btn btn-accent btn-sm">Befehl hinzufügen</button>
+              <button type="button" id="bang-cancel-btn" class="btn btn-ghost btn-sm hidden">Abbrechen</button>
+            </div>
+          </form>
+
+          <div id="bangs-list" class="bangs-list mt-sm"></div>
         </div>
-      </form>
+      </div>
     </section>
 
     <!-- Tab 4: Sicherheit & Backup -->
@@ -262,11 +354,29 @@
 
         <div class="card">
           <h3>Backup &amp; Wiederherstellung</h3>
-          <p class="muted">Exportiere alle Kategorien, Links und Design-Einstellungen als JSON-Datei oder spiele ein Backup ein.</p>
+          <p class="muted">Exportiere alle Kategorien, Links, eigene !-Befehle und Design-Einstellungen als JSON-Datei oder spiele ein Backup ein.</p>
           <div class="form-stack mt-sm">
             <button type="button" id="export-btn" class="btn btn-ghost">JSON-Backup herunterladen</button>
             <input type="file" id="import-input" accept="application/json,.json" class="hidden">
             <button type="button" id="import-btn" class="btn btn-ghost">JSON-Backup importieren…</button>
+          </div>
+        </div>
+
+        <div class="card full-span">
+          <h3>Quick-Add-Bookmarklet &amp; Browser-Lesezeichen</h3>
+          <div class="two-col">
+            <div class="form-stack">
+              <p class="muted small">Ziehe diesen Button in deine Browser-Lesezeichenleiste. Ein Klick auf einer beliebigen Web-App öffnet direkt das „Neuer Link“-Modal mit Titel, URL und automatischer <code>selfh.st/icons</code>-Suche.</p>
+              <div class="bookmarklet-box">
+                <a id="bookmarklet-link" href="#" class="bookmarklet-drag" title="In die Lesezeichenleiste ziehen">+ Zu KubStart</a>
+                <button type="button" id="copy-bookmarklet-btn" class="btn btn-ghost btn-sm">Code kopieren</button>
+              </div>
+            </div>
+            <div class="form-stack">
+              <p class="muted small">Importiere exportierte Browser-Lesezeichen (HTML-Format aus Chrome, Firefox, Edge, Safari oder Brave). Vor dem Import kannst du Ordner und einzelne Links gezielt auswählen.</p>
+              <input type="file" id="bookmarks-html-input" accept=".html,.htm,text/html" class="hidden">
+              <button type="button" id="bookmarks-import-btn" class="btn btn-ghost">Browser-Lesezeichen (HTML) importieren…</button>
+            </div>
           </div>
         </div>
       </div>
@@ -342,6 +452,11 @@
             </select>
           </div>
         </div>
+
+        <label class="toggle-row">
+          <span>Status &amp; Latenz periodisch prüfen (Healthcheck)</span>
+          <input type="checkbox" id="link-healthcheck">
+        </label>
 
         <!-- Icon-Konfiguration -->
         <div class="icon-config-box">
@@ -424,6 +539,23 @@
               <input type="text" id="link-icon-initials" maxlength="4" placeholder="z. B. PX oder 🚀">
             </div>
           </div>
+
+          <div id="icon-recolor-bar" class="icon-recolor-bar hidden">
+            <div class="icon-recolor-head">
+              <div class="icon-recolor-title">
+                <span>In Theme-Farben konvertieren</span>
+                <span id="icon-recolor-swatches" class="icon-recolor-swatches" aria-hidden="true"></span>
+              </div>
+              <span id="icon-recolor-badge" class="icon-recolor-badge hidden">Vorschau aktiv – wird beim Speichern übernommen</span>
+            </div>
+            <div class="icon-recolor-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-recolor="palette" title="Mehrfarbig auf Akzent-, Sekundär- und Textfarbe des aktiven Themes abbilden">Theme-Palette</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-recolor="accent" title="In die primäre Akzentfarbe des Themes umfärben">Akzent</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-recolor="secondary" title="In die Sekundärfarbe des Themes umfärben">Sekundär</button>
+              <button type="button" class="btn btn-ghost btn-sm" data-recolor="text" title="In die Haupttextfarbe des Themes umfärben">Textfarbe</button>
+              <button type="button" id="icon-recolor-reset" class="btn btn-ghost btn-sm hidden" title="Konvertierung verwerfen und Original-Icon wiederherstellen">↺ Original</button>
+            </div>
+          </div>
         </div>
 
         <div class="modal-footer">
@@ -434,10 +566,35 @@
     </div>
   </div>
 
+  <!-- Modal: Browser-Lesezeichen importieren -->
+  <div id="bookmarks-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg card">
+      <div class="modal-header">
+        <h3>Browser-Lesezeichen importieren</h3>
+        <button type="button" class="modal-close" data-close-modal="bookmarks-modal">&times;</button>
+      </div>
+      <div class="form-stack">
+        <div class="btn-row" style="justify-content: space-between; align-items: center;">
+          <span id="bm-selection-summary" class="muted small">0 Links ausgewählt</span>
+          <div class="btn-row">
+            <button type="button" id="bm-select-all" class="btn btn-ghost btn-sm">Alle auswählen</button>
+            <button type="button" id="bm-select-none" class="btn btn-ghost btn-sm">Keine</button>
+          </div>
+        </div>
+        <div id="bm-import-tree" class="bm-import-tree"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="bookmarks-modal">Abbrechen</button>
+          <button type="button" id="bm-confirm-import" class="btn btn-accent">Ausgewählte importieren</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/theme.js"></script>
+  <script src="/static/js/icon-theme.js"></script>
   <script src="/static/js/settings.js"></script>
 </body>
 </html>

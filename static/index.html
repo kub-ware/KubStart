@@ -4,16 +4,31 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>KubStart</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/img/favicon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/img/favicon-180.png">
   <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body class="page-dashboard">
   <div id="bg-layer" class="bg-layer" aria-hidden="true"></div>
   <div id="bg-overlay" class="bg-overlay" aria-hidden="true"></div>
+  <div id="hud-halo" class="hud-halo" aria-hidden="true"></div>
 
   <div class="app-shell">
     <header class="dashboard-header">
       <div class="brand-block">
-        <h1 id="site-title" class="site-title">KubStart</h1>
+        <div id="hud-eyebrow" class="hud-eyebrow">
+          <span class="hud-eyebrow-deck">◈ <span id="hud-eyebrow-sub">HOMELAB DECK</span></span>
+          <span class="hud-eyebrow-sep">//</span>
+          <span id="hud-active-count" class="hud-eyebrow-count">0 ACTIVE</span>
+        </div>
+        <div class="brand-logo-row">
+          <a href="/" class="brand-logo-link" aria-label="KUB//WARE">
+            <img src="/static/img/kubware-logo-dark.svg" alt="KUB//WARE" class="brand-logo brand-logo-dark">
+            <img src="/static/img/kubware-logo-light.svg" alt="KUB//WARE" class="brand-logo brand-logo-light">
+          </a>
+          <h1 id="site-title" class="site-title hidden">KubStart</h1>
+        </div>
         <p id="site-subtitle" class="site-subtitle">Homelab Dashboard</p>
       </div>
 
@@ -22,7 +37,7 @@
           <div id="clock-time" class="clock-time">00:00</div>
           <div id="clock-date" class="clock-date"></div>
         </div>
-        <a href="/settings" class="btn btn-ghost icon-btn" title="Einstellungen öffnen">
+        <a href="/settings" class="btn btn-ghost icon-btn settings-trigger" title="Einstellungen öffnen">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -33,44 +48,70 @@
     </header>
 
     <section id="search-section" class="search-section hidden">
-      <div class="search-box-wrap">
-        <form id="search-form" class="search-box" autocomplete="off">
-          <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="11" cy="11" r="8"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <input
-            type="search"
-            id="search-input"
-            class="search-input"
-            placeholder="Anwendungen filtern, suchen oder ! für Befehle… (Taste /)"
-            aria-label="Suche"
-            aria-autocomplete="list"
-            aria-controls="search-autocomplete"
-            aria-expanded="false"
-          >
-          <button type="button" id="search-clear" class="search-clear hidden" title="Suche leeren">&times;</button>
-          <button type="submit" id="web-search-btn" class="btn btn-accent btn-sm hidden">
-            Im Web suchen
-          </button>
-        </form>
-        <div id="search-autocomplete" class="search-autocomplete hidden" role="listbox" aria-label="Suchbefehle"></div>
-      </div>
-      <div class="search-meta-row">
-        <div id="search-providers" class="search-providers" role="radiogroup" aria-label="Suchziel wählen"></div>
-        <div id="search-hint" class="search-hint hidden"></div>
+      <div class="search-tui-pane">
+        <span id="hud-command-legend" class="tui-pane-legend">─ COMMAND // DUCKDUCKGO ─</span>
+        <div class="search-box-wrap">
+          <form id="search-form" class="search-box" autocomplete="off">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span class="hud-prompt-glyph" aria-hidden="true">❯</span>
+            <div class="search-input-wrap">
+              <input
+                type="search"
+                id="search-input"
+                class="search-input"
+                placeholder="Anwendungen filtern, suchen oder ! für Befehle… (Taste /)"
+                aria-label="Suche"
+                aria-autocomplete="list"
+                aria-controls="search-autocomplete"
+                aria-expanded="false"
+                autofocus
+              >
+              <div id="hud-caret-mirror" class="hud-caret-mirror hidden" aria-hidden="true">
+                <span id="hud-caret-before" class="hud-caret-before"></span><span id="hud-caret-block" class="hud-caret-block"></span>
+              </div>
+              <div id="hud-boot-placeholder" class="hud-boot-placeholder hidden" aria-hidden="true"></div>
+            </div>
+            <button type="button" id="search-clear" class="search-clear hidden" tabindex="-1" title="Suche leeren">&times;</button>
+            <button type="submit" id="web-search-btn" class="btn btn-accent btn-sm hidden" tabindex="-1">
+              Im Web suchen
+            </button>
+          </form>
+          <div id="search-autocomplete" class="search-autocomplete hidden" role="listbox" aria-label="Suchbefehle"></div>
+          <div id="search-calc-panel" class="search-calc-panel hidden" role="region" aria-label="Inline-Rechner &amp; Dev-Utilities" aria-live="polite"></div>
+        </div>
+        <div class="search-meta-row">
+          <div id="search-providers" class="search-providers" role="radiogroup" aria-label="Suchziel wählen"></div>
+          <div id="search-hint" class="search-hint hidden"></div>
+        </div>
       </div>
     </section>
 
     <main id="dashboard-content" class="dashboard-content">
       <div class="loading-state">Lade Dashboard…</div>
     </main>
+
+    <footer id="hud-status-bar" class="hud-status-bar">
+      <div class="hud-status-keys">
+        <span><strong>/</strong> Suche</span>
+        <span><strong>!</strong> Befehle</span>
+        <span><strong>=</strong> Rechner</span>
+        <span><strong>#01</strong> / <strong>Alt+1-9</strong> Direktstart</span>
+        <span><strong>Tab</strong> Anbieter / Befehle</span>
+        <span><strong>Shift+↵</strong> Web/KI</span>
+        <span><strong>Esc</strong> Leeren</span>
+      </div>
+      <span id="hud-status-right" class="hud-status-right">READY</span>
+    </footer>
   </div>
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <script src="/static/js/api.js"></script>
   <script src="/static/js/theme.js"></script>
+  <script src="/static/js/calc-utils.js"></script>
   <script src="/static/js/dashboard.js"></script>
 </body>
 </html>

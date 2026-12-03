@@ -3,6 +3,7 @@ mod config;
 mod db;
 mod error;
 mod favicon;
+mod healthcheck;
 mod models;
 mod routes;
 mod selfhst;
@@ -13,6 +14,7 @@ use tracing_subscriber::EnvFilter;
 use crate::auth::hash_password;
 use crate::config::AppConfig;
 use crate::db::Database;
+use crate::healthcheck::HealthChecker;
 use crate::routes::{AppState, build_router};
 use crate::selfhst::SelfhstCatalog;
 
@@ -49,10 +51,13 @@ async fn main() {
     }
 
     let addr = config.bind_addr;
+    let health = HealthChecker::new();
+    health.spawn_background(db.clone());
     let state = AppState {
         db,
         config,
         selfhst: SelfhstCatalog::new(),
+        health,
     };
     let app = build_router(state);
 
@@ -88,6 +93,7 @@ mod tests {
             db,
             config,
             selfhst: SelfhstCatalog::new(),
+            health: HealthChecker::new(),
         });
         (router, tmp)
     }
@@ -315,6 +321,7 @@ mod tests {
             db,
             config,
             selfhst: SelfhstCatalog::with_icons(icons),
+            health: HealthChecker::new(),
         });
 
         // Search by query
@@ -411,6 +418,223 @@ mod tests {
             let settings: models::PublicSettings = serde_json::from_slice(&body).unwrap();
             assert_eq!(settings.search_engine, engine);
         }
+
+        let _ = std::fs::remove_dir_all(tmp);
+    }
+
+    #[tokio::test]
+    async fn layouts_and_hud_themes_are_accepted() {
+        let (app, tmp) = test_app();
+
+        // Verify defaults are Terminal HUD + Ink & Sakura
+        let res = app
+            .clone()
+            .oneshot(Request::builder().uri("/api/dashboard").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let parsed: models::DashboardResponse = serde_json::from_slice(&body).unwrap();
+        assert_eq!(parsed.settings.layout, "terminal");
+        assert_eq!(parsed.settings.theme, "ukiyo");
+        assert_eq!(parsed.settings.accent_color, "#c84b6b");
+
+        for layout in ["classic", "terminal"] {
+            let res = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method("PUT")
+                        .uri("/api/settings")
+                        .header("content-type", "application/json")
+                        .body(Body::from(json!({"layout": layout}).to_string()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::OK);
+        }
+
+        for theme in ["ukiyo", "amber", "mint", "ice", "paper", "dark", "light", "system"] {
+            let res = app
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method("PUT")
+                        .uri("/api/settings")
+                        .header("content-type", "application/json")
+                        .body(Body::from(json!({"theme": theme}).to_string()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::OK);
+        }
+
+        // Invalid layout/theme rejected
+        let res = app
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri("/api/settings")
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({"layout": "invalid"}).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+
+        let _ = std::fs::remove_dir_all(tmp);
+    }
+
+    #[tokio::test]
+    async fn custom_bangs_healthchecks_and_bookmark_import_work() {
+        let (app, tmp) = test_app();
+
+        // Create custom bang (without leading ! -> normalized to !aur)
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/bangs")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "trigger": "aur",
+                            "label": "Arch AUR",
+                            "url_template": "https://aur.archlinux.org/packages?K={query}",
+                            "description": "AUR Pakete"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::CREATED);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let bang: models::CustomBang = serde_json::from_slice(&body).unwrap();
+        assert_eq!(bang.trigger, "!aur");
+
+        // Duplicate trigger rejected
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/bangs")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "trigger": "!AUR",
+                            "label": "Dup",
+                            "url_template": "https://example.com/?q={query}"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+
+        // Dashboard includes custom bangs
+        let res = app
+            .clone()
+            .oneshot(Request::builder().uri("/api/dashboard").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let dash: models::DashboardResponse = serde_json::from_slice(&body).unwrap();
+        assert_eq!(dash.custom_bangs.len(), 1);
+        assert_eq!(dash.custom_bangs[0].trigger, "!aur");
+
+        // Create link with healthcheck_enabled = true
+        let cat_id = dash.categories[0].id;
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/links")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "category_id": cat_id,
+                            "title": "Local App",
+                            "url": "http://127.0.0.1:9999",
+                            "healthcheck_enabled": true
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::CREATED);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let link: models::LinkItem = serde_json::from_slice(&body).unwrap();
+        assert!(link.healthcheck_enabled);
+
+        // Healthchecks endpoint responds cleanly
+        let res = app
+            .clone()
+            .oneshot(Request::builder().uri("/api/healthchecks").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+
+        // Batch import browser bookmarks (merges existing category + creates new + skips javascript: url)
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/bookmarks/import")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "categories": [
+                                {
+                                    "name": "Homelab",
+                                    "links": [
+                                        {"title": "Immich", "url": "https://photos.local"},
+                                        {"title": "Bad", "url": "javascript:alert(1)"}
+                                    ]
+                                },
+                                {
+                                    "name": "Dev Docs",
+                                    "links": [
+                                        {"title": "Rust Book", "url": "https://doc.rust-lang.org/book/"}
+                                    ]
+                                }
+                            ]
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let imported: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(imported["imported_categories"], 1);
+        assert_eq!(imported["imported_links"], 2);
+
+        // Delete custom bang
+        let res = app
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri(format!("/api/bangs/{}", bang.id))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
 
         let _ = std::fs::remove_dir_all(tmp);
     }
