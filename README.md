@@ -30,6 +30,17 @@ Danach im Browser öffnen:
 - Startseite: `http://localhost:8080`
 - Einstellungen: `http://localhost:8080/settings`
 
+### Mit Docker Compose
+
+Das Image wird bei jedem Push auf `main` als `ghcr.io/kub-ware/kubstart:latest` gebaut (Basis: Debian 13 „trixie“). Eine Beispiel-Konfiguration liegt in [`docker-compose.example.yml`](docker-compose.example.yml):
+
+```bash
+cp docker-compose.example.yml docker-compose.yml
+docker compose up -d
+```
+
+Die Daten liegen im Volume `kubstart-data` (im Container unter `/data`). Der Container läuft als UID `10001` – bei einem Bind-Mount muss das Verzeichnis diesem Benutzer gehören.
+
 ## Konfiguration (Umgebungsvariablen)
 
 | Variable | Standard | Beschreibung |

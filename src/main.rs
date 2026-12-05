@@ -70,8 +70,35 @@ async fn main() {
     tracing::info!("KubStart läuft auf http://{addr}");
 
     axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown_signal())
         .await
         .expect("Serverfehler");
+    tracing::info!("KubStart beendet");
+}
+
+/// Wartet auf Strg+C oder SIGTERM (z. B. `docker stop`), damit der Container sofort sauber beendet.
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        tokio::signal::ctrl_c()
+            .await
+            .expect("Strg+C-Handler konnte nicht registriert werden");
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("SIGTERM-Handler konnte nicht registriert werden")
+            .recv()
+            .await;
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+    tracing::info!("Beende KubStart …");
 }
 
 #[cfg(test)]

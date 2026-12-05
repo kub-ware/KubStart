@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM rust:1-bookworm AS builder
+FROM rust:1-trixie AS builder
 
 WORKDIR /app
 
@@ -13,10 +13,13 @@ RUN mkdir src && echo "fn main() {}" > src/main.rs \
 # Eigentlichen Quellcode und statische Assets bauen
 COPY src ./src
 COPY static ./static
-RUN rm -rf target/release/.fingerprint/kubstart-* target/release/deps/kubstart* target/release/kubstart* \
+# Dummy-Build von kubstart verwerfen (unabhängig vom Cargo-Build-Layout) und neu bauen;
+# touch stellt sicher, dass Cargo die kopierten Quellen als geändert erkennt.
+RUN cargo clean --release -p kubstart \
+    && touch src/main.rs \
     && cargo build --release --locked
 
-FROM debian:bookworm-slim AS runtime
+FROM debian:trixie-slim AS runtime
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates tzdata \
