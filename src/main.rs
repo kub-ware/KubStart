@@ -7,6 +7,7 @@ mod healthcheck;
 mod models;
 mod routes;
 mod selfhst;
+mod widgets;
 
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
@@ -17,6 +18,7 @@ use crate::db::Database;
 use crate::healthcheck::HealthChecker;
 use crate::routes::{AppState, build_router};
 use crate::selfhst::SelfhstCatalog;
+use crate::widgets::WidgetService;
 
 #[tokio::main]
 async fn main() {
@@ -58,6 +60,7 @@ async fn main() {
         config,
         selfhst: SelfhstCatalog::new(),
         health,
+        widgets: WidgetService::new(),
     };
     let app = build_router(state);
 
@@ -94,6 +97,7 @@ mod tests {
             config,
             selfhst: SelfhstCatalog::new(),
             health: HealthChecker::new(),
+            widgets: WidgetService::new(),
         });
         (router, tmp)
     }
@@ -210,8 +214,52 @@ mod tests {
             .unwrap();
         assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
 
-        // Authenticated write with cookie should succeed
+        // Unauthenticated scratchpad read & healthcheck refresh must also fail with 401
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/scratchpad")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(res.headers().get("x-frame-options").unwrap(), "SAMEORIGIN");
+        assert_eq!(res.headers().get("x-content-type-options").unwrap(), "nosniff");
+
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/healthchecks/refresh")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+
+        // Authenticated invalid background_value (CSS breakout) is rejected with 400
         let cookie_pair = set_cookie.split(';').next().unwrap();
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri("/api/settings")
+                    .header("content-type", "application/json")
+                    .header("cookie", cookie_pair)
+                    .body(Body::from(json!({"background_value": "bad\")"}).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+
+        // Authenticated write with cookie should succeed
         let res = app
             .oneshot(
                 Request::builder()
@@ -322,6 +370,7 @@ mod tests {
             config,
             selfhst: SelfhstCatalog::with_icons(icons),
             health: HealthChecker::new(),
+            widgets: WidgetService::new(),
         });
 
         // Search by query
@@ -635,6 +684,334 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(res.status(), StatusCode::OK);
+
+        let _ = std::fs::remove_dir_all(tmp);
+    }
+
+    #[tokio::test]
+    async fn workspaces_scratchpad_health_history_icon_backup_and_pwa_work() {
+        let (app, tmp) = test_app();
+
+        // 1. Default workspace exists & cannot be deleted while it is the only one
+        let res = app
+            .clone()
+            .oneshot(Request::builder().uri("/api/workspaces").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let wss: Vec<models::Workspace> = serde_json::from_slice(&body).unwrap();
+        assert_eq!(wss.len(), 1);
+        assert_eq!(wss[0].name, "Homelab");
+
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("DELETE")
+                    .uri(format!("/api/workspaces/{}", wss[0].id))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::BAD_REQUEST);
+
+        // Create second workspace "Dev" and a category inside it
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/workspaces")
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({"name": "Dev", "icon": "💻"}).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::CREATED);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let dev_ws: models::Workspace = serde_json::from_slice(&body).unwrap();
+        assert_eq!(dev_ws.name, "Dev");
+
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/categories")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({"name": "Code", "icon": "🦀", "workspace_id": dev_ws.id}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::CREATED);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let dev_cat: models::Category = serde_json::from_slice(&body).unwrap();
+        assert_eq!(dev_cat.workspace_id, dev_ws.id);
+
+        // 2. Scratchpad save & reload
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri("/api/scratchpad")
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({"content": "ssh root@10.0.0.10\n- [ ] Check ZFS"}).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+
+        let res = app
+            .clone()
+            .oneshot(Request::builder().uri("/api/scratchpad").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let scratch: models::ScratchpadData = serde_json::from_slice(&body).unwrap();
+        assert!(scratch.content.contains("10.0.0.10"));
+        assert!(!scratch.updated_at.is_empty());
+
+        // 3. Link icon_original backup & restore
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/links")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "category_id": dev_cat.id,
+                            "title": "Forgejo",
+                            "url": "https://git.local",
+                            "icon_type": "upload",
+                            "icon_value": "orig.svg"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::CREATED);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let link: models::LinkItem = serde_json::from_slice(&body).unwrap();
+
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri(format!("/api/links/{}", link.id))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "icon_type": "upload",
+                            "icon_value": "themed.svg",
+                            "icon_original_type": "upload",
+                            "icon_original_value": "orig.svg"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let themed: models::LinkItem = serde_json::from_slice(&body).unwrap();
+        assert_eq!(themed.icon_value, "themed.svg");
+        assert_eq!(themed.icon_original_value.as_deref(), Some("orig.svg"));
+
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri(format!("/api/links/{}", link.id))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "icon_type": "upload",
+                            "icon_value": "orig.svg",
+                            "clear_icon_original": true
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let restored: models::LinkItem = serde_json::from_slice(&body).unwrap();
+        assert_eq!(restored.icon_value, "orig.svg");
+        assert!(restored.icon_original_value.is_none());
+
+        // 4. Healthcheck 24h sample recording & sparkline summary
+        let mem_db = Database::open_in_memory().unwrap();
+        let first_link = mem_db.list_links().unwrap()[0].id;
+        let now_ts = chrono::Utc::now().timestamp();
+        mem_db
+            .record_healthcheck_samples(&[
+                (first_link, "up".to_string(), Some(10), Some(200), now_ts - 180),
+                (first_link, "up".to_string(), Some(20), Some(200), now_ts - 120),
+                (first_link, "down".to_string(), None, None, now_ts - 60),
+                (first_link, "up".to_string(), Some(30), Some(200), now_ts),
+            ])
+            .unwrap();
+        let summaries = mem_db.load_healthcheck_summaries(&[first_link]).unwrap();
+        let summary = summaries.get(&first_link).unwrap();
+        assert_eq!(summary.status, "up");
+        assert_eq!(summary.sample_count, 4);
+        assert_eq!(summary.uptime_pct, Some(75.0));
+        assert_eq!(summary.avg_latency_ms, Some(20));
+        assert_eq!(summary.min_latency_ms, Some(10));
+        assert_eq!(summary.max_latency_ms, Some(30));
+        assert_eq!(summary.sparkline, vec![Some(10), Some(20), None, Some(30)]);
+
+        // 5. PWA manifest & service worker served cleanly at root scope
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/manifest.webmanifest")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        assert!(
+            res.headers()
+                .get("content-type")
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .contains("manifest+json")
+        );
+
+        let res = app
+            .clone()
+            .oneshot(Request::builder().uri("/sw.js").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        assert_eq!(
+            res.headers().get("service-worker-allowed").unwrap().to_str().unwrap(),
+            "/"
+        );
+
+        // 6. Per-link healthcheck options (interval, expected_status set & clear, keyword)
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri(format!("/api/links/{}", link.id))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "healthcheck_enabled": true,
+                            "healthcheck_interval_secs": 15,
+                            "healthcheck_expected_status": 200,
+                            "healthcheck_keyword": "Forgejo"
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let hc_link: models::LinkItem = serde_json::from_slice(&body).unwrap();
+        assert_eq!(hc_link.healthcheck_interval_secs, 15);
+        assert_eq!(hc_link.healthcheck_expected_status, Some(200));
+        assert_eq!(hc_link.healthcheck_keyword, "Forgejo");
+
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri(format!("/api/links/{}", link.id))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "healthcheck_expected_status": null
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let hc_cleared: models::LinkItem = serde_json::from_slice(&body).unwrap();
+        assert_eq!(hc_cleared.healthcheck_expected_status, None);
+
+        // 7. Widgets settings & /api/widgets endpoint
+        let res = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("PUT")
+                    .uri("/api/settings")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "weather_enabled": false,
+                            "weather_location": "Berlin",
+                            "weather_unit": "celsius",
+                            "rss_enabled": false,
+                            "rss_max_items": 8,
+                            "freshrss_enabled": false,
+                            "freshrss_url": "https://rss.local",
+                            "freshrss_username": "norman",
+                            "freshrss_password": "api-secret-value",
+                            "freshrss_feed_ids": ["feed/12", "feed/3"],
+                            "freshrss_unread_only": true,
+                            "calendar_enabled": false,
+                            "calendar_max_events": 5
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let updated_settings: models::PublicSettings = serde_json::from_slice(&body).unwrap();
+        assert_eq!(updated_settings.weather_location, "Berlin");
+        assert_eq!(updated_settings.rss_max_items, 8);
+        assert_eq!(updated_settings.freshrss_url, "https://rss.local");
+        assert!(updated_settings.freshrss_has_password);
+        assert_eq!(updated_settings.freshrss_feed_ids, vec!["feed/12", "feed/3"]);
+        assert!(updated_settings.freshrss_unread_only);
+        assert_eq!(updated_settings.calendar_max_events, 5);
+
+        let res = app
+            .oneshot(Request::builder().uri("/api/widgets").body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
+        let body = res.into_body().collect().await.unwrap().to_bytes();
+        let wdata: models::WidgetsDataResponse = serde_json::from_slice(&body).unwrap();
+        assert!(wdata.weather.is_none());
+        assert!(wdata.rss.is_none());
+        assert!(wdata.calendar.is_none());
 
         let _ = std::fs::remove_dir_all(tmp);
     }

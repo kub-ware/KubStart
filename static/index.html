@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17191a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="KubStart">
   <title>KubStart</title>
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/static/img/favicon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/img/favicon-180.png">
@@ -37,15 +42,30 @@
           <div id="clock-time" class="clock-time">00:00</div>
           <div id="clock-date" class="clock-date"></div>
         </div>
-        <a href="/settings" class="btn btn-ghost icon-btn settings-trigger" title="Einstellungen öffnen">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" id="scratchpad-header-btn" class="btn btn-ghost icon-btn header-icon-btn" title="TUI-Scratchpad öffnen (Taste n)" aria-label="Notizen öffnen">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="13" y2="17"></line>
+          </svg>
+        </button>
+        <button type="button" id="edit-mode-btn" class="btn btn-ghost icon-btn header-icon-btn" title="Bearbeitungsmodus (Taste e)" aria-label="Bearbeitungsmodus umschalten" aria-pressed="false">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+          </svg>
+        </button>
+        <a href="/settings" class="btn btn-ghost icon-btn header-icon-btn settings-trigger" title="Einstellungen öffnen" aria-label="Einstellungen öffnen">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
-          <span class="btn-label">Einstellungen</span>
         </a>
       </div>
     </header>
+
+    <section id="weather-top-slot" class="weather-top-slot hidden" aria-label="Wetter"></section>
 
     <section id="search-section" class="search-section hidden">
       <div class="search-tui-pane">
@@ -89,6 +109,17 @@
       </div>
     </section>
 
+    <nav id="workspace-bar" class="workspace-bar hidden" role="tablist" aria-label="Workspaces"></nav>
+    <div id="edit-mode-bar" class="edit-mode-bar hidden" role="status">
+      <span class="edit-mode-bar-text"><strong>Bearbeitungsmodus</strong> · Kacheln per Drag-and-Drop verschieben, ✎ bearbeiten, ✕ löschen</span>
+      <div class="btn-row">
+        <button type="button" id="edit-add-category-btn" class="btn btn-ghost btn-sm">+ Kategorie</button>
+        <button type="button" id="edit-mode-done-btn" class="btn btn-accent btn-sm">Fertig</button>
+      </div>
+    </div>
+
+    <section id="widgets-grid" class="widgets-grid hidden" aria-label="Info-Widgets"></section>
+
     <main id="dashboard-content" class="dashboard-content">
       <div class="loading-state">Lade Dashboard…</div>
     </main>
@@ -98,17 +129,164 @@
         <span><strong>/</strong> Suche</span>
         <span><strong>!</strong> Befehle</span>
         <span><strong>=</strong> Rechner</span>
-        <span><strong>#01</strong> / <strong>Alt+1-9</strong> Direktstart</span>
-        <span><strong>Tab</strong> Anbieter / Befehle</span>
-        <span><strong>Shift+↵</strong> Web/KI</span>
+        <span><strong>#01</strong> / <strong>Alt+1-9</strong> Start</span>
+        <span><strong>Shift+1-4</strong> Workspaces</span>
+        <button type="button" id="hud-scratchpad-btn" class="hud-key-btn" title="TUI-Scratchpad öffnen (Taste n)"><strong>n</strong> Scratchpad</button>
+        <span><strong>e</strong> Bearbeiten</span>
         <span><strong>Esc</strong> Leeren</span>
       </div>
       <span id="hud-status-right" class="hud-status-right">READY</span>
     </footer>
   </div>
 
+  <!-- TUI-Scratchpad Overlay -->
+  <div id="scratchpad-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="scratchpad-title">
+    <div class="modal modal-lg card scratchpad-modal-card">
+      <div class="modal-header">
+        <div class="scratchpad-head-left">
+          <h3 id="scratchpad-title">TUI-Scratchpad</h3>
+          <span id="scratchpad-status" class="scratchpad-status">Bereit</span>
+        </div>
+        <button type="button" id="scratchpad-close-btn" class="modal-close" title="Schließen (Esc)">&times;</button>
+      </div>
+      <div class="scratchpad-toolbar">
+        <button type="button" id="scratchpad-copy-btn" class="btn btn-ghost btn-sm">Alles kopieren</button>
+        <button type="button" id="scratchpad-ts-btn" class="btn btn-ghost btn-sm">+ Zeitstempel</button>
+        <button type="button" id="scratchpad-check-btn" class="btn btn-ghost btn-sm">+ Checkbox</button>
+        <button type="button" id="scratchpad-clear-btn" class="btn btn-ghost btn-sm">Leeren</button>
+      </div>
+      <textarea
+        id="scratchpad-textarea"
+        class="scratchpad-textarea"
+        spellcheck="false"
+        placeholder="# Notizen, IPs, Docker-Befehle, Checklisten…&#10;- [ ] Beispiel-Aufgabe&#10;ssh root@10.0.0.10"
+      ></textarea>
+      <div class="scratchpad-footer">
+        <span class="muted small">Auto-Save in SQLite · Ctrl+S Sofort speichern · Esc Schließen</span>
+        <div class="btn-row">
+          <button type="button" id="scratchpad-save-btn" class="btn btn-accent btn-sm">Speichern</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kachel-Kontextmenü -->
+  <div id="ctx-menu" class="ctx-menu hidden" role="menu" aria-label="Link-Aktionen"></div>
+
+  <!-- QR-Code -->
+  <div id="qr-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qr-modal-title">
+    <div class="modal card qr-modal-card">
+      <div class="modal-header">
+        <h3 id="qr-modal-title">QR-Code</h3>
+        <button type="button" class="modal-close" data-close-modal="qr-modal" title="Schließen (Esc)">&times;</button>
+      </div>
+      <div class="qr-modal-body">
+        <div class="qr-image-wrap"><img id="qr-image" alt="QR-Code" width="240" height="240"></div>
+        <div id="qr-link-title" class="qr-link-title" data-no-i18n></div>
+        <code id="qr-link-url" class="qr-link-url" data-no-i18n></code>
+        <p class="muted small">Mit der Handy-Kamera scannen – funktioniert im selben LAN bzw. VPN.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="qr-copy-btn" class="btn btn-ghost">URL kopieren</button>
+        <button type="button" class="btn btn-accent" data-close-modal="qr-modal">Schließen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Schnellbearbeitung: Link -->
+  <div id="quick-link-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quick-link-title">
+    <div class="modal card">
+      <div class="modal-header">
+        <h3 id="quick-link-title">Link bearbeiten</h3>
+        <button type="button" class="modal-close" data-close-modal="quick-link-modal" title="Schließen (Esc)">&times;</button>
+      </div>
+      <form id="quick-link-form" class="form-stack">
+        <input type="hidden" id="ql-id">
+        <div class="field">
+          <label for="ql-title">Titel *</label>
+          <input type="text" id="ql-title" required maxlength="80" placeholder="z. B. Proxmox VE">
+        </div>
+        <div class="field">
+          <label for="ql-url">URL *</label>
+          <input type="url" id="ql-url" required placeholder="https://proxmox.local:8006">
+        </div>
+        <div class="field">
+          <label for="ql-description">Beschreibung (optional)</label>
+          <input type="text" id="ql-description" maxlength="120" placeholder="z. B. Virtualisierung &amp; Cluster">
+        </div>
+        <div class="field">
+          <label for="ql-category">Kategorie *</label>
+          <select id="ql-category" required></select>
+        </div>
+        <label id="ql-favicon-row" class="toggle-row hidden">
+          <span>Favicon automatisch von der URL abrufen</span>
+          <input type="checkbox" id="ql-fetch-favicon" checked>
+        </label>
+        <div class="modal-footer quick-modal-footer">
+          <a id="ql-advanced-link" href="/settings" class="link-btn small">Icon &amp; Healthcheck in den Einstellungen…</a>
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost" data-close-modal="quick-link-modal">Abbrechen</button>
+            <button type="submit" class="btn btn-accent">Speichern</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Schnellbearbeitung: Kategorie -->
+  <div id="quick-cat-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quick-cat-title">
+    <div class="modal card">
+      <div class="modal-header">
+        <h3 id="quick-cat-title">Kategorie bearbeiten</h3>
+        <button type="button" class="modal-close" data-close-modal="quick-cat-modal" title="Schließen (Esc)">&times;</button>
+      </div>
+      <form id="quick-cat-form" class="form-stack">
+        <input type="hidden" id="qc-id">
+        <div class="field">
+          <label for="qc-name">Name</label>
+          <input type="text" id="qc-name" required maxlength="60" placeholder="z. B. Homelab, Medien, Netzwerk">
+        </div>
+        <div class="field">
+          <label for="qc-icon">Emoji / Symbol (optional)</label>
+          <input type="text" id="qc-icon" maxlength="8" placeholder="z. B. 🖥️, 🎬, 🌐">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="quick-cat-modal">Abbrechen</button>
+          <button type="submit" class="btn btn-accent">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Anmeldung für den Bearbeitungsmodus -->
+  <div id="edit-login-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-login-title">
+    <div class="modal card">
+      <div class="modal-header">
+        <h3 id="edit-login-title">Anmeldung erforderlich</h3>
+        <button type="button" class="modal-close" data-close-modal="edit-login-modal" title="Schließen (Esc)">&times;</button>
+      </div>
+      <form id="edit-login-form" class="form-stack">
+        <p class="muted small">Zum Bearbeiten bitte das Admin-Passwort eingeben.</p>
+        <div class="field">
+          <label for="edit-login-password">Passwort</label>
+          <input type="password" id="edit-login-password" required autocomplete="current-password" placeholder="Passwort eingeben">
+        </div>
+        <div id="edit-login-error" class="form-error hidden"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="edit-login-modal">Abbrechen</button>
+          <button type="submit" class="btn btn-accent">Anmelden</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Floating 24h Healthcheck & Sparkline Popover -->
+  <div id="hc-popover" class="hc-popover hidden" role="tooltip"></div>
+
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <script src="/static/js/i18n-en.js"></script>
+  <script src="/static/js/i18n.js"></script>
   <script src="/static/js/api.js"></script>
   <script src="/static/js/theme.js"></script>
   <script src="/static/js/calc-utils.js"></script>

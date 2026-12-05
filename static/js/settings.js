@@ -1,6 +1,8 @@
 (() => {
   const state = {
     settings: null,
+    workspaces: [],
+    activeWorkspaceId: null,
     categories: [],
     links: [],
     customBangs: [],
@@ -8,6 +10,13 @@
     authEnabled: false,
     authenticated: false,
     parsedBookmarks: [],
+    // Batch icon recolor state
+    batchRecolorMode: "palette",
+    batchRecolorRunning: false,
+    // FreshRSS feed picker state
+    freshrssFeeds: [],
+    freshrssSelectedIds: new Set(),
+    freshrssFilter: "",
     // Link modal working icon state
     modalIconMode: "selfhst", // selfhst | upload | gallery | url | initials
     modalIconType: "initials", // upload | url | initials
@@ -46,12 +55,15 @@
     try {
       const [dashboard, auth] = await Promise.all([API.getDashboard(), API.getAuthStatus()]);
       state.settings = dashboard.settings;
+      state.workspaces = dashboard.workspaces || [];
+      syncActiveWorkspaceId();
       state.categories = dashboard.categories;
       state.links = dashboard.links;
       state.customBangs = dashboard.custom_bangs || [];
       state.authEnabled = auth.auth_enabled;
       state.authenticated = auth.authenticated;
 
+      if (I18N.syncSetting(state.settings.language)) return;
       ThemeHelper.applySettings(state.settings);
 
       if (state.authEnabled && !state.authenticated) {
@@ -65,16 +77,37 @@
     }
   }
 
+  function syncActiveWorkspaceId() {
+    if (!state.workspaces || state.workspaces.length === 0) {
+      state.activeWorkspaceId = null;
+      return;
+    }
+    if (state.activeWorkspaceId && state.workspaces.some((w) => w.id === state.activeWorkspaceId)) {
+      return;
+    }
+    let saved = null;
+    try {
+      saved = Number(localStorage.getItem("kubstart_active_workspace"));
+    } catch {
+      saved = null;
+    }
+    const found = state.workspaces.find((w) => w.id === saved);
+    state.activeWorkspaceId = found ? found.id : state.workspaces[0].id;
+  }
+
   async function enterSettings() {
     document.getElementById("login-screen").classList.add("hidden");
     document.getElementById("settings-shell").classList.remove("hidden");
     document.getElementById("logout-btn").classList.toggle("hidden", !state.authEnabled);
     populateDesignForm();
     populateSearchForm();
+    populateWidgetsForm();
     renderBangsList();
     updateSecurityUI();
     initBookmarkletUI();
+    renderWorkspacesBar();
     renderCategoriesManager();
+    syncBatchRecolorUI();
     await refreshIconsGallery();
     await handleQuickAddFromQuery();
   }
@@ -82,12 +115,16 @@
   async function reloadDashboard() {
     const data = await API.getDashboard();
     state.settings = data.settings;
+    state.workspaces = data.workspaces || [];
+    syncActiveWorkspaceId();
     state.categories = data.categories;
     state.links = data.links;
     state.customBangs = data.custom_bangs || [];
     ThemeHelper.applySettings(state.settings);
+    renderWorkspacesBar();
     renderCategoriesManager();
     renderBangsList();
+    syncBatchRecolorUI();
   }
 
   async function refreshIconsGallery() {
@@ -140,7 +177,7 @@
       state.authenticated = false;
       document.getElementById("settings-shell").classList.add("hidden");
       document.getElementById("login-screen").classList.remove("hidden");
-      showToast("Abgemeldet");
+      showToast(t("Abgemeldet"));
     });
 
     // Tabs
@@ -168,20 +205,40 @@
       }
     });
 
+    // Workspace buttons & form
+    document.getElementById("add-workspace-btn").addEventListener("click", () => openWorkspaceModal(null));
+    document.getElementById("edit-workspace-btn").addEventListener("click", () => {
+      const active = getActiveWorkspace();
+      if (active) openWorkspaceModal(active);
+    });
+    document.getElementById("delete-workspace-btn").addEventListener("click", deleteActiveWorkspace);
+    document.getElementById("workspace-form").addEventListener("submit", onSaveWorkspace);
+
     // Category buttons & form
     document.getElementById("add-category-btn").addEventListener("click", () => openCategoryModal(null));
     document.getElementById("category-form").addEventListener("submit", onSaveCategory);
 
     // Link buttons & form
     document.getElementById("add-link-btn").addEventListener("click", () => {
-      if (state.categories.length === 0) {
-        showToast("Bitte lege zuerst eine Kategorie an", "error");
+      const wsCats = getActiveWorkspaceCategories();
+      if (wsCats.length === 0) {
+        showToast(t("Bitte lege zuerst eine Kategorie in diesem Workspace an"), "error");
         openCategoryModal(null);
         return;
       }
-      openLinkModal(null, state.categories[0].id);
+      openLinkModal(null, wsCats[0].id);
     });
     document.getElementById("link-form").addEventListener("submit", onSaveLink);
+
+    // Batch icon theme converter
+    document.querySelectorAll("#batch-recolor-mode [data-batch-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.batchRecolorMode = btn.dataset.batchMode;
+        syncBatchRecolorUI();
+      });
+    });
+    document.getElementById("batch-recolor-run").addEventListener("click", runBatchRecolor);
+    document.getElementById("batch-recolor-restore").addEventListener("click", restoreAllOriginalIcons);
 
     // Live preview updates inside link modal
     ["link-title", "link-description", "link-url"].forEach((id) => {
@@ -213,7 +270,7 @@
       if (!state.convertedIcon) return;
       clearConvertedIcon();
       updateLinkPreview();
-      showToast("Original-Icon wiederhergestellt");
+      showToast(t("Original-Icon wiederhergestellt"));
     });
 
     // selfh.st/icons picker controls
@@ -251,6 +308,26 @@
         .classList.toggle("hidden", e.target.value !== "custom");
     });
     document.getElementById("search-settings-form").addEventListener("submit", onSaveSearchSettings);
+    document.getElementById("widgets-form").addEventListener("submit", onSaveWidgetsSettings);
+    document.getElementById("set-freshrss-enabled").addEventListener("change", (e) => {
+      document.getElementById("freshrss-config-box").classList.toggle("hidden", !e.target.checked);
+    });
+    document.getElementById("freshrss-load-feeds-btn").addEventListener("click", onLoadFreshRssFeeds);
+    document.getElementById("freshrss-feed-filter").addEventListener("input", (e) => {
+      state.freshrssFilter = e.target.value.trim().toLowerCase();
+      renderFreshRssFeedsList();
+    });
+    document.getElementById("freshrss-select-all").addEventListener("click", () => {
+      for (const f of state.freshrssFeeds) state.freshrssSelectedIds.add(f.id);
+      renderFreshRssFeedsList();
+    });
+    document.getElementById("freshrss-select-none").addEventListener("click", () => {
+      state.freshrssSelectedIds.clear();
+      renderFreshRssFeedsList();
+    });
+    document.getElementById("link-healthcheck").addEventListener("change", (e) => {
+      document.getElementById("hc-advanced-box").classList.toggle("hidden", !e.target.checked);
+    });
     document.getElementById("bang-form").addEventListener("submit", onSaveBang);
     document.getElementById("bang-cancel-btn").addEventListener("click", resetBangForm);
 
@@ -258,6 +335,7 @@
     document.getElementById("password-form").addEventListener("submit", onSavePassword);
     document.getElementById("pw-disable-btn").addEventListener("click", onDisablePassword);
     document.getElementById("export-btn").addEventListener("click", onExportBackup);
+    document.getElementById("export-bookmarks-btn").addEventListener("click", onExportBookmarks);
     const importInput = document.getElementById("import-input");
     document.getElementById("import-btn").addEventListener("click", () => importInput.click());
     importInput.addEventListener("change", () => {
@@ -278,18 +356,131 @@
     document.getElementById("copy-bookmarklet-btn").addEventListener("click", onCopyBookmarklet);
   }
 
+  // ==================== WORKSPACES MANAGER ====================
+
+  function getActiveWorkspace() {
+    if (!state.workspaces || state.workspaces.length === 0) return null;
+    return (
+      state.workspaces.find((w) => w.id === state.activeWorkspaceId) || state.workspaces[0]
+    );
+  }
+
+  function getActiveWorkspaceCategories() {
+    const ws = getActiveWorkspace();
+    if (!ws) return state.categories;
+    return state.categories.filter((c) => (c.workspace_id || ws.id) === ws.id);
+  }
+
+  function renderWorkspacesBar() {
+    const tabs = document.getElementById("settings-workspaces-tabs");
+    const delBtn = document.getElementById("delete-workspace-btn");
+    if (!tabs) return;
+    tabs.innerHTML = "";
+    const active = getActiveWorkspace();
+
+    state.workspaces.forEach((ws, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ws-pill-btn";
+      if (active && active.id === ws.id) btn.classList.add("active");
+      const catCount = state.categories.filter((c) => (c.workspace_id || 1) === ws.id).length;
+      btn.innerHTML = `<span class="ws-pill-idx">[${idx + 1}]</span> ${ws.icon ? escapeHtml(ws.icon) + " " : ""}${escapeHtml(ws.name)} <span class="ws-pill-cnt">${catCount}</span>`;
+      btn.addEventListener("click", () => {
+        state.activeWorkspaceId = ws.id;
+        try {
+          localStorage.setItem("kubstart_active_workspace", String(ws.id));
+        } catch {
+          // ignore
+        }
+        renderWorkspacesBar();
+        renderCategoriesManager();
+      });
+      tabs.appendChild(btn);
+    });
+
+    if (delBtn) {
+      delBtn.classList.toggle("hidden", state.workspaces.length <= 1);
+    }
+  }
+
+  function openWorkspaceModal(ws) {
+    document.getElementById("ws-modal-title").textContent = ws
+      ? t("Workspace bearbeiten")
+      : t("Neuer Workspace");
+    document.getElementById("ws-id").value = ws ? ws.id : "";
+    document.getElementById("ws-name").value = ws ? ws.name : "";
+    document.getElementById("ws-icon").value = ws ? ws.icon : "";
+    openModal("workspace-modal");
+    document.getElementById("ws-name").focus();
+  }
+
+  async function onSaveWorkspace(e) {
+    e.preventDefault();
+    const id = document.getElementById("ws-id").value;
+    const payload = {
+      name: document.getElementById("ws-name").value.trim(),
+      icon: document.getElementById("ws-icon").value.trim(),
+    };
+    try {
+      if (id) {
+        await API.updateWorkspace(id, payload);
+        showToast(t("Workspace aktualisiert"));
+      } else {
+        const created = await API.createWorkspace(payload);
+        state.activeWorkspaceId = created.id;
+        try {
+          localStorage.setItem("kubstart_active_workspace", String(created.id));
+        } catch {
+          // ignore
+        }
+        showToast(t("Workspace „{name}“ erstellt", { name: created.name }));
+      }
+      closeModal("workspace-modal");
+      await reloadDashboard();
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function deleteActiveWorkspace() {
+    const ws = getActiveWorkspace();
+    if (!ws || state.workspaces.length <= 1) return;
+    const wsCats = getActiveWorkspaceCategories();
+    const msg =
+      wsCats.length > 0
+        ? t("Workspace „{name}“ samt {count} Kategorie(n) und allen enthaltenen Links wirklich löschen?", {
+            name: ws.name,
+            count: wsCats.length,
+          })
+        : t("Workspace „{name}“ wirklich löschen?", { name: ws.name });
+    if (!confirm(msg)) return;
+    try {
+      await API.deleteWorkspace(ws.id);
+      state.activeWorkspaceId = null;
+      await reloadDashboard();
+      showToast(t("Workspace gelöscht"));
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
   // ==================== CATEGORIES & LINKS MANAGER ====================
 
   function renderCategoriesManager() {
     const container = document.getElementById("categories-manager");
     container.innerHTML = "";
+    const wsCats = getActiveWorkspaceCategories();
+    const activeWs = getActiveWorkspace();
 
-    if (state.categories.length === 0) {
-      container.innerHTML = `<div class="empty-state">Noch keine Kategorien vorhanden. Klicke oben auf „+ Kategorie“.</div>`;
+    if (wsCats.length === 0) {
+      const msg = activeWs
+        ? t("Noch keine Kategorien im Workspace „{name}“ vorhanden. Klicke oben auf „+ Kategorie“.", { name: activeWs.name })
+        : t("Noch keine Kategorien vorhanden. Klicke oben auf „+ Kategorie“.");
+      container.innerHTML = `<div class="empty-state">${escapeHtml(msg)}</div>`;
       return;
     }
 
-    for (const cat of state.categories) {
+    for (const cat of wsCats) {
       const catLinks = state.links.filter((l) => l.category_id === cat.id);
       const block = document.createElement("div");
       block.className = "cat-block";
@@ -327,14 +518,14 @@
       header.className = "cat-block-header";
       header.innerHTML = `
         <div class="cat-block-title">
-          <span class="drag-handle" title="Kategorie verschieben">⠿</span>
+          <span class="drag-handle" title="${escapeHtml(t("Kategorie verschieben"))}">⠿</span>
           <span>${cat.icon ? escapeHtml(cat.icon) + " " : ""}${escapeHtml(cat.name)}</span>
           <span class="category-count">${catLinks.length}</span>
         </div>
         <div class="cat-block-actions">
-          <button type="button" class="btn btn-ghost btn-sm" data-act="add-link">+ Link</button>
-          <button type="button" class="btn btn-ghost btn-sm" data-act="edit-cat">Bearbeiten</button>
-          <button type="button" class="btn btn-danger btn-sm" data-act="del-cat">Löschen</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="add-link">${escapeHtml(t("+ Link"))}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="edit-cat">${escapeHtml(t("Bearbeiten"))}</button>
+          <button type="button" class="btn btn-danger btn-sm" data-act="del-cat">${escapeHtml(t("Löschen"))}</button>
         </div>
       `;
 
@@ -364,7 +555,7 @@
       });
 
       if (catLinks.length === 0) {
-        list.innerHTML = `<div class="empty-cat-hint">Keine Links in dieser Kategorie – ziehe einen Link hierher oder klicke auf „+ Link“.</div>`;
+        list.innerHTML = `<div class="empty-cat-hint">${escapeHtml(t("Keine Links in dieser Kategorie – ziehe einen Link hierher oder klicke auf „+ Link“."))}</div>`;
       } else {
         for (const link of catLinks) {
           const row = createLinkRow(link, cat.id);
@@ -415,7 +606,7 @@
 
     const handle = document.createElement("span");
     handle.className = "drag-handle";
-    handle.title = "Link verschieben";
+    handle.title = t("Link verschieben");
     handle.textContent = "⠿";
     row.appendChild(handle);
 
@@ -425,7 +616,7 @@
     info.className = "link-row-info";
     info.innerHTML = `
       <div class="link-row-title">${escapeHtml(link.title)}${
-      link.healthcheck_enabled ? ' <span class="hc-badge hc-up" title="Healthcheck aktiv"><span class="hc-dot"></span>HC</span>' : ""
+      link.healthcheck_enabled ? ` <span class="hc-badge hc-up" title="${escapeHtml(t("Healthcheck aktiv"))}"><span class="hc-dot"></span>HC</span>` : ""
     }</div>
       <div class="link-row-url">${escapeHtml(link.url)}${link.description ? " · " + escapeHtml(link.description) : ""}</div>
     `;
@@ -436,13 +627,13 @@
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "btn btn-ghost btn-sm";
-    editBtn.textContent = "Bearbeiten";
+    editBtn.textContent = t("Bearbeiten");
     editBtn.addEventListener("click", () => openLinkModal(link, catId));
 
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "btn btn-danger btn-sm";
-    delBtn.textContent = "Löschen";
+    delBtn.textContent = t("Löschen");
     delBtn.addEventListener("click", () => deleteLink(link));
 
     actions.appendChild(editBtn);
@@ -463,7 +654,7 @@
     try {
       await API.reorderCategories(ids);
       await reloadDashboard();
-      showToast("Kategorienreihenfolge gespeichert");
+      showToast(t("Kategorienreihenfolge gespeichert"));
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -499,7 +690,7 @@
     try {
       await API.reorderLinks(payload);
       await reloadDashboard();
-      showToast("Reihenfolge gespeichert");
+      showToast(t("Reihenfolge gespeichert"));
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -509,11 +700,24 @@
 
   function openCategoryModal(cat) {
     document.getElementById("cat-modal-title").textContent = cat
-      ? "Kategorie bearbeiten"
-      : "Neue Kategorie";
+      ? t("Kategorie bearbeiten")
+      : t("Neue Kategorie");
     document.getElementById("cat-id").value = cat ? cat.id : "";
     document.getElementById("cat-name").value = cat ? cat.name : "";
     document.getElementById("cat-icon").value = cat ? cat.icon : "";
+
+    const wsSelect = document.getElementById("cat-workspace");
+    if (wsSelect) {
+      wsSelect.innerHTML = "";
+      for (const ws of state.workspaces) {
+        const opt = document.createElement("option");
+        opt.value = ws.id;
+        opt.textContent = `${ws.icon ? ws.icon + " " : ""}${ws.name}`;
+        wsSelect.appendChild(opt);
+      }
+      wsSelect.value = cat ? cat.workspace_id : state.activeWorkspaceId || state.workspaces[0]?.id || 1;
+    }
+
     openModal("category-modal");
     document.getElementById("cat-name").focus();
   }
@@ -521,17 +725,19 @@
   async function onSaveCategory(e) {
     e.preventDefault();
     const id = document.getElementById("cat-id").value;
+    const wsSelect = document.getElementById("cat-workspace");
     const payload = {
       name: document.getElementById("cat-name").value.trim(),
       icon: document.getElementById("cat-icon").value.trim(),
+      workspace_id: wsSelect ? Number(wsSelect.value) : state.activeWorkspaceId || undefined,
     };
     try {
       if (id) {
         await API.updateCategory(id, payload);
-        showToast("Kategorie aktualisiert");
+        showToast(t("Kategorie aktualisiert"));
       } else {
         await API.createCategory(payload);
-        showToast("Kategorie erstellt");
+        showToast(t("Kategorie erstellt"));
       }
       closeModal("category-modal");
       await reloadDashboard();
@@ -544,13 +750,13 @@
     const count = state.links.filter((l) => l.category_id === cat.id).length;
     const msg =
       count > 0
-        ? `Kategorie „${cat.name}“ und alle ${count} enthaltenen Links wirklich löschen?`
-        : `Kategorie „${cat.name}“ wirklich löschen?`;
+        ? t("Kategorie „{name}“ und alle {count} enthaltenen Links wirklich löschen?", { name: cat.name, count })
+        : t("Kategorie „{name}“ wirklich löschen?", { name: cat.name });
     if (!confirm(msg)) return;
     try {
       await API.deleteCategory(cat.id);
       await reloadDashboard();
-      showToast("Kategorie gelöscht");
+      showToast(t("Kategorie gelöscht"));
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -560,20 +766,31 @@
 
   function openLinkModal(link, defaultCatId, prefill = null) {
     document.getElementById("link-modal-title").textContent = link
-      ? "Link bearbeiten"
-      : "Neuer Link";
+      ? t("Link bearbeiten")
+      : t("Neuer Link");
     document.getElementById("link-id").value = link ? link.id : "";
     document.getElementById("link-title").value = link ? link.title : prefill?.title || "";
     document.getElementById("link-url").value = link ? link.url : prefill?.url || "";
     document.getElementById("link-description").value = link ? link.description : prefill?.description || "";
-    document.getElementById("link-healthcheck").checked = Boolean(link?.healthcheck_enabled);
+    const hcEnabled = Boolean(link?.healthcheck_enabled);
+    document.getElementById("link-healthcheck").checked = hcEnabled;
+    document.getElementById("hc-advanced-box").classList.toggle("hidden", !hcEnabled);
+    document.getElementById("link-hc-interval").value = String(link?.healthcheck_interval_secs || 45);
+    document.getElementById("link-hc-status").value =
+      link?.healthcheck_expected_status != null ? String(link.healthcheck_expected_status) : "";
+    document.getElementById("link-hc-keyword").value = link?.healthcheck_keyword || "";
 
     const select = document.getElementById("link-category");
     select.innerHTML = "";
+    const wsNameById = new Map(state.workspaces.map((w) => [w.id, w.name]));
+    const showWsPrefix = state.workspaces.length > 1;
     for (const cat of state.categories) {
       const opt = document.createElement("option");
       opt.value = cat.id;
-      opt.textContent = `${cat.icon ? cat.icon + " " : ""}${cat.name}`;
+      const wsPrefix = showWsPrefix && wsNameById.has(cat.workspace_id)
+        ? `[${wsNameById.get(cat.workspace_id)}] `
+        : "";
+      opt.textContent = `${wsPrefix}${cat.icon ? cat.icon + " " : ""}${cat.name}`;
       select.appendChild(opt);
     }
     select.value = link ? link.category_id : defaultCatId;
@@ -668,9 +885,9 @@
     const swatches = document.getElementById("icon-recolor-swatches");
     if (swatches) {
       const colors = [
-        { hex: palette.accent, label: "Akzent" },
-        { hex: palette.accent2, label: "Sekundär" },
-        { hex: palette.text, label: "Textfarbe" },
+        { hex: palette.accent, label: t("Akzent") },
+        { hex: palette.accent2, label: t("Sekundär") },
+        { hex: palette.text, label: t("Textfarbe") },
       ];
       swatches.innerHTML = "";
       for (const c of colors) {
@@ -712,14 +929,14 @@
       clearConvertedIcon();
       state.convertedIcon = { mode, ...converted };
       const labels = {
-        palette: "Theme-Palette",
-        accent: "Akzentfarbe",
-        secondary: "Sekundärfarbe",
-        text: "Textfarbe",
+        palette: t("Theme-Palette"),
+        accent: t("Akzentfarbe"),
+        secondary: t("Sekundärfarbe"),
+        text: t("Textfarbe"),
       };
-      showToast(`Icon in ${labels[mode] || "Theme-Farben"} konvertiert (Vorschau)`);
+      showToast(t("Icon in {target} konvertiert (Vorschau)", { target: labels[mode] || t("Theme-Farben") }));
     } catch (err) {
-      showToast(err.message || "Icon konnte nicht konvertiert werden", "error");
+      showToast(err.message || t("Icon konnte nicht konvertiert werden"), "error");
     } finally {
       state.recoloring = false;
       updateLinkPreview();
@@ -756,8 +973,8 @@
     const preview = document.getElementById("link-live-preview");
     preview.innerHTML = "";
     const draft = {
-      title: document.getElementById("link-title").value.trim() || "Beispiel-App",
-      description: document.getElementById("link-description").value.trim() || "Beschreibung",
+      title: document.getElementById("link-title").value.trim() || t("Beispiel-App"),
+      description: document.getElementById("link-description").value.trim() || t("Beschreibung"),
       icon_type: state.convertedIcon ? "url" : state.modalIconType,
       icon_value: state.convertedIcon ? state.convertedIcon.previewUrl : state.modalIconValue,
     };
@@ -780,7 +997,7 @@
       state.modalIconValue = res.filename;
       updateLinkPreview();
       await refreshIconsGallery();
-      showToast("Icon hochgeladen");
+      showToast(t("Icon hochgeladen"));
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -789,13 +1006,13 @@
   async function handleFetchFavicon() {
     const url = document.getElementById("link-url").value.trim();
     if (!url) {
-      showToast("Bitte zuerst eine URL eingeben", "error");
+      showToast(t("Bitte zuerst eine URL eingeben"), "error");
       return;
     }
     const btn = document.getElementById("fetch-favicon-btn");
     const oldText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = "Lädt…";
+    btn.textContent = t("Lädt…");
     try {
       const res = await API.fetchFavicon(url);
       clearConvertedIcon();
@@ -804,7 +1021,7 @@
       setIconMode("upload");
       updateLinkPreview();
       await refreshIconsGallery();
-      showToast("Favicon erfolgreich abgerufen");
+      showToast(t("Favicon erfolgreich abgerufen"));
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -817,7 +1034,7 @@
     const grid = document.getElementById("icon-gallery-grid");
     grid.innerHTML = "";
     if (state.icons.length === 0) {
-      grid.innerHTML = `<div class="muted small">Noch keine Icons hochgeladen.</div>`;
+      grid.innerHTML = `<div class="muted small">${escapeHtml(t("Noch keine Icons hochgeladen."))}</div>`;
       return;
     }
     for (const icon of state.icons) {
@@ -835,11 +1052,11 @@
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "gallery-delete";
-      delBtn.title = "Icon löschen";
+      delBtn.title = t("Icon löschen");
       delBtn.textContent = "×";
       delBtn.addEventListener("click", async (e) => {
         e.stopPropagation();
-        if (!confirm("Dieses hochgeladene Icon dauerhaft löschen?")) return;
+        if (!confirm(t("Dieses hochgeladene Icon dauerhaft löschen?"))) return;
         try {
           await API.deleteIcon(icon.filename);
           if (state.modalIconType === "upload" && state.modalIconValue === icon.filename) {
@@ -849,7 +1066,7 @@
             updateLinkPreview();
           }
           await refreshIconsGallery();
-          showToast("Icon entfernt");
+          showToast(t("Icon entfernt"));
         } catch (err) {
           showToast(err.message, "error");
         }
@@ -955,7 +1172,7 @@
     const loadMoreBtn = document.getElementById("selfhst-load-more");
     if (!reset && loadMoreBtn) {
       loadMoreBtn.disabled = true;
-      loadMoreBtn.textContent = "Lädt…";
+      loadMoreBtn.textContent = t("Lädt…");
     }
 
     try {
@@ -990,7 +1207,7 @@
       syncSelfhstCategories(data.categories || []);
     } catch (err) {
       if (reqSeq !== s.requestSeq) return;
-      s.error = err.message || "Fehler beim Laden des selfh.st/icons-Katalogs";
+      s.error = err.message || t("Fehler beim Laden des selfh.st/icons-Katalogs");
     } finally {
       if (reqSeq === s.requestSeq) {
         s.loading = false;
@@ -1012,7 +1229,7 @@
     if (prevKey !== nextKey) {
       state.selfhst.categories = categories;
       const current = state.selfhst.category;
-      select.innerHTML = `<option value="">Alle Kategorien</option>`;
+      select.innerHTML = `<option value="">${escapeHtml(t("Alle Kategorien"))}</option>`;
       for (const cat of categories) {
         const opt = document.createElement("option");
         opt.value = cat;
@@ -1029,17 +1246,20 @@
     const s = state.selfhst;
 
     if (s.loading && s.items.length === 0) {
-      statusEl.textContent = "Lade Katalog von selfh.st/icons…";
+      statusEl.textContent = t("Lade Katalog von selfh.st/icons…");
       return;
     }
     if (s.error) {
-      statusEl.textContent = "Katalog nicht erreichbar";
+      statusEl.textContent = t("Katalog nicht erreichbar");
       return;
     }
     if (s.query || s.category) {
-      statusEl.textContent = `${s.total.toLocaleString("de-DE")} Treffer (von ${s.catalogTotal.toLocaleString("de-DE")} Icons)`;
+      statusEl.textContent = t("{n} Treffer (von {total} Icons)", {
+        n: s.total.toLocaleString(I18N.locale()),
+        total: s.catalogTotal.toLocaleString(I18N.locale()),
+      });
     } else {
-      statusEl.textContent = `${s.catalogTotal.toLocaleString("de-DE")} Icons verfügbar`;
+      statusEl.textContent = t("{total} Icons verfügbar", { total: s.catalogTotal.toLocaleString(I18N.locale()) });
     }
   }
 
@@ -1075,7 +1295,7 @@
     moreWrap.classList.add("hidden");
 
     if (s.loading && s.items.length === 0) {
-      grid.innerHTML = `<div class="selfhst-state">Lade Icons von selfh.st/icons…</div>`;
+      grid.innerHTML = `<div class="selfhst-state">${escapeHtml(t("Lade Icons von selfh.st/icons…"))}</div>`;
       return;
     }
 
@@ -1086,7 +1306,7 @@
       const retryBtn = document.createElement("button");
       retryBtn.type = "button";
       retryBtn.className = "btn btn-ghost btn-sm";
-      retryBtn.textContent = "Erneut versuchen";
+      retryBtn.textContent = t("Erneut versuchen");
       retryBtn.addEventListener("click", () => loadSelfhstIcons({ reset: true, refresh: true }));
       box.appendChild(retryBtn);
       grid.appendChild(box);
@@ -1094,7 +1314,7 @@
     }
 
     if (s.items.length === 0) {
-      grid.innerHTML = `<div class="selfhst-state">Keine passenden Icons für „${escapeHtml(s.query || s.category)}“ gefunden.</div>`;
+      grid.innerHTML = `<div class="selfhst-state">${escapeHtml(t("Keine passenden Icons für „{q}“ gefunden.", { q: s.query || s.category }))}</div>`;
       return;
     }
 
@@ -1110,11 +1330,15 @@
         btn.classList.add("loading");
       }
 
-      const variantsList = ["Standard"];
-      if (icon.light) variantsList.push("Hell");
-      if (icon.dark) variantsList.push("Dunkel");
-      const metaParts = [icon.name, `Ref: ${icon.reference}`, `Varianten: ${variantsList.join(", ")}`];
-      if (icon.category) metaParts.push(`Kategorie: ${icon.category}`);
+      const variantsList = [t("Standard")];
+      if (icon.light) variantsList.push(t("Hell"));
+      if (icon.dark) variantsList.push(t("Dunkel"));
+      const metaParts = [
+        icon.name,
+        `Ref: ${icon.reference}`,
+        t("Varianten: {list}", { list: variantsList.join(", ") }),
+      ];
+      if (icon.category) metaParts.push(t("Kategorie: {name}", { name: icon.category }));
       if (icon.tags && icon.tags.length > 0) metaParts.push(`Tags: ${icon.tags.join(", ")}`);
       btn.title = metaParts.join("\n");
 
@@ -1124,13 +1348,13 @@
         if (icon.light) {
           const d = document.createElement("span");
           d.className = "selfhst-dot selfhst-dot-light";
-          d.title = "Helle Variante verfügbar";
+          d.title = t("Helle Variante verfügbar");
           dots.appendChild(d);
         }
         if (icon.dark) {
           const d = document.createElement("span");
           d.className = "selfhst-dot selfhst-dot-dark";
-          d.title = "Dunkle Variante verfügbar";
+          d.title = t("Dunkle Variante verfügbar");
           dots.appendChild(d);
         }
         btn.appendChild(dots);
@@ -1157,7 +1381,7 @@
 
       const label = document.createElement("span");
       label.className = "selfhst-name";
-      label.textContent = s.importingSlug === resolved.slug ? "Lädt…" : icon.name;
+      label.textContent = s.importingSlug === resolved.slug ? t("Lädt…") : icon.name;
       btn.appendChild(label);
 
       btn.addEventListener("click", () => handleSelectSelfhstIcon(icon, resolved));
@@ -1168,7 +1392,7 @@
     if (remaining > 0) {
       moreWrap.classList.remove("hidden");
       loadMoreBtn.disabled = false;
-      loadMoreBtn.textContent = `Mehr laden (${remaining.toLocaleString("de-DE")} weitere)`;
+      loadMoreBtn.textContent = t("Mehr laden ({n} weitere)", { n: remaining.toLocaleString(I18N.locale()) });
     }
   }
 
@@ -1183,7 +1407,7 @@
       document.getElementById("link-icon-url").value = resolved.url;
       updateLinkPreview();
       renderSelfhstGrid();
-      showToast(`Icon „${icon.name}“ ausgewählt`);
+      showToast(t("Icon „{name}“ ausgewählt", { name: icon.name }));
       return;
     }
 
@@ -1202,7 +1426,7 @@
       state.selfhst.selectedSlug = resolved.slug;
       updateLinkPreview();
       await refreshIconsGallery();
-      showToast(`Icon „${icon.name}“ lokal gespeichert`);
+      showToast(t("Icon „{name}“ lokal gespeichert", { name: icon.name }));
     } catch (err) {
       showToast(err.message, "error");
     } finally {
@@ -1220,7 +1444,22 @@
     if (submitBtn) submitBtn.disabled = true;
 
     try {
+      const existingLink = id ? state.links.find((l) => String(l.id) === String(id)) : null;
+      let originalBackup = null;
+
       if (state.convertedIcon) {
+        if (existingLink?.icon_original_type && existingLink?.icon_original_value) {
+          originalBackup = {
+            type: existingLink.icon_original_type,
+            value: existingLink.icon_original_value,
+          };
+        } else if (state.modalIconType === "upload" || state.modalIconType === "url") {
+          originalBackup = {
+            type: state.modalIconType,
+            value: state.modalIconValue,
+          };
+        }
+
         const { blob, ext, mime } = state.convertedIcon;
         const file = new File([blob], `themed-icon.${ext}`, { type: mime });
         const uploaded = await API.uploadIcon(file);
@@ -1228,6 +1467,17 @@
         state.modalIconValue = uploaded.filename;
         clearConvertedIcon();
         await refreshIconsGallery();
+      }
+
+      const rawExpected = document.getElementById("link-hc-status").value.trim();
+      let expectedStatus = null;
+      if (rawExpected !== "") {
+        const parsedCode = Number(rawExpected);
+        if (!Number.isInteger(parsedCode) || parsedCode < 100 || parsedCode > 599) {
+          showToast(t("Erwarteter HTTP-Status muss zwischen 100 und 599 liegen"), "error");
+          return;
+        }
+        expectedStatus = parsedCode;
       }
 
       const payload = {
@@ -1239,14 +1489,28 @@
         icon_value: state.modalIconValue,
         open_in_new_tab: openInNewTab,
         healthcheck_enabled: document.getElementById("link-healthcheck").checked,
+        healthcheck_interval_secs: Number(document.getElementById("link-hc-interval").value) || 45,
+        healthcheck_expected_status: expectedStatus,
+        healthcheck_keyword: document.getElementById("link-hc-keyword").value.trim(),
       };
+
+      if (id && originalBackup) {
+        payload.icon_original_type = originalBackup.type;
+        payload.icon_original_value = originalBackup.value;
+      }
 
       if (id) {
         await API.updateLink(id, payload);
-        showToast("Link aktualisiert");
+        showToast(t("Link aktualisiert"));
       } else {
-        await API.createLink(payload);
-        showToast("Link erstellt");
+        const created = await API.createLink(payload);
+        if (originalBackup && created?.id) {
+          await API.updateLink(created.id, {
+            icon_original_type: originalBackup.type,
+            icon_original_value: originalBackup.value,
+          });
+        }
+        showToast(t("Link erstellt"));
       }
       closeModal("link-modal");
       await reloadDashboard();
@@ -1258,11 +1522,11 @@
   }
 
   async function deleteLink(link) {
-    if (!confirm(`Link „${link.title}“ wirklich löschen?`)) return;
+    if (!confirm(t("Link „{title}“ wirklich löschen?", { title: link.title }))) return;
     try {
       await API.deleteLink(link.id);
       await reloadDashboard();
-      showToast("Link gelöscht");
+      showToast(t("Link gelöscht"));
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -1282,6 +1546,9 @@
     document.getElementById("set-new-tab").checked = Boolean(s.open_links_in_new_tab);
     document.getElementById("set-accent").value = s.accent_color || "#3b82f6";
     document.getElementById("set-columns").value = s.columns || "auto";
+    document.getElementById("set-language").value = s.language || "auto";
+    document.getElementById("set-custom-css").value = s.custom_css || "";
+    updateCustomCssSize();
     document.getElementById("set-bg-blur").value = s.background_blur ?? 0;
     document.getElementById("bg-blur-val").textContent = s.background_blur ?? 0;
     const opPct = Math.round((s.background_opacity ?? 0.45) * 100);
@@ -1321,10 +1588,218 @@
     const bgLabel = document.getElementById("bg-current-label");
     bgLabel.textContent =
       designDraft.background_type === "image" && designDraft.background_value
-        ? "Bild aktiv"
-        : "Kein Bild ausgewählt";
+        ? t("Bild aktiv")
+        : t("Kein Bild ausgewählt");
 
     ThemeHelper.applySettings(designDraft);
+    syncBatchRecolorUI();
+  }
+
+  const CUSTOM_CSS_MAX_BYTES = 64 * 1024;
+
+  function updateCustomCssSize() {
+    const el = document.getElementById("custom-css-size");
+    const ta = document.getElementById("set-custom-css");
+    if (!el || !ta) return;
+    const bytes = new TextEncoder().encode(ta.value).length;
+    el.textContent = t("{kb} / 64 KB", { kb: (bytes / 1024).toFixed(1) });
+    el.classList.toggle("form-error", bytes > CUSTOM_CSS_MAX_BYTES);
+  }
+
+  // ==================== BATCH ICON THEME CONVERTER ====================
+
+  function getLinkSourceIcon(link) {
+    if (link.icon_original_type && link.icon_original_value) {
+      return { type: link.icon_original_type, value: link.icon_original_value };
+    }
+    if ((link.icon_type === "upload" || link.icon_type === "url") && link.icon_value) {
+      return { type: link.icon_type, value: link.icon_value };
+    }
+    return null;
+  }
+
+  function iconRefToSrc(ref) {
+    if (!ref) return "";
+    if (ref.type === "upload") return `/uploads/icons/${encodeURIComponent(ref.value)}`;
+    if (ref.type === "url") return ref.value;
+    return "";
+  }
+
+  function syncBatchRecolorUI() {
+    if (typeof IconThemeConverter === "undefined") return;
+    const swatches = document.getElementById("batch-recolor-swatches");
+    const runBtn = document.getElementById("batch-recolor-run");
+    const restoreBtn = document.getElementById("batch-recolor-restore");
+    const metaEl = document.getElementById("batch-recolor-meta");
+    if (!runBtn) return;
+
+    document.querySelectorAll("#batch-recolor-mode [data-batch-mode]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.batchMode === state.batchRecolorMode);
+      btn.disabled = state.batchRecolorRunning;
+    });
+
+    if (swatches) {
+      const palette = IconThemeConverter.getActiveThemePalette();
+      const colors = [
+        { hex: palette.accent, label: t("Akzent") },
+        { hex: palette.accent2, label: t("Sekundär") },
+        { hex: palette.text, label: t("Textfarbe") },
+      ];
+      swatches.innerHTML = "";
+      for (const c of colors) {
+        const dot = document.createElement("span");
+        dot.className = "icon-recolor-dot";
+        dot.style.background = c.hex;
+        dot.title = `${c.label}: ${c.hex}`;
+        swatches.appendChild(dot);
+      }
+    }
+
+    const eligible = state.links.filter((l) => Boolean(getLinkSourceIcon(l)));
+    const backedUp = state.links.filter((l) => Boolean(l.icon_original_type && l.icon_original_value));
+
+    runBtn.disabled = state.batchRecolorRunning || eligible.length === 0;
+    if (restoreBtn) {
+      restoreBtn.classList.toggle("hidden", backedUp.length === 0);
+      restoreBtn.disabled = state.batchRecolorRunning;
+      restoreBtn.textContent = t("↺ Alle Originale wiederherstellen ({n})", { n: backedUp.length });
+    }
+    if (metaEl) {
+      metaEl.textContent =
+        eligible.length === 0
+          ? t("Keine Bild-Icons vorhanden (Initialen-Icons werden übersprungen).")
+          : t("{n} Icon(s) konvertierbar · {b} Original(e) gesichert", { n: eligible.length, b: backedUp.length });
+    }
+  }
+
+  function setBatchProgress(visible, current, total, label) {
+    const wrap = document.getElementById("batch-recolor-progress-wrap");
+    const fill = document.getElementById("batch-recolor-progress-fill");
+    const text = document.getElementById("batch-recolor-progress-text");
+    if (!wrap) return;
+    wrap.classList.toggle("hidden", !visible);
+    if (!visible) return;
+    const pct = total > 0 ? Math.round((current / total) * 100) : 0;
+    if (fill) fill.style.width = `${pct}%`;
+    if (text) text.textContent = label;
+  }
+
+  async function runBatchRecolor() {
+    if (state.batchRecolorRunning || typeof IconThemeConverter === "undefined") return;
+    const targets = state.links
+      .map((link) => ({ link, orig: getLinkSourceIcon(link) }))
+      .filter((entry) => Boolean(entry.orig));
+
+    if (targets.length === 0) {
+      showToast(t("Keine konvertierbaren Bild-Icons vorhanden"), "error");
+      return;
+    }
+
+    state.batchRecolorRunning = true;
+    syncBatchRecolorUI();
+    setBatchProgress(true, 0, targets.length, t("Starte Konvertierung (0 / {total})…", { total: targets.length }));
+
+    let convertedCount = 0;
+    let failedCount = 0;
+    // Cache gleicher Original-Icons, damit identische Icons nur 1x hochgeladen werden
+    const cache = new Map();
+
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        const { link, orig } = targets[i];
+        setBatchProgress(
+          true,
+          i,
+          targets.length,
+          t("Konvertiere „{title}“ ({i} / {total})…", { title: link.title, i: i + 1, total: targets.length })
+        );
+
+        const src = iconRefToSrc(orig);
+        const cacheKey = `${orig.type}::${orig.value}`;
+        try {
+          let filename = cache.get(cacheKey);
+          if (!filename) {
+            const converted = await IconThemeConverter.convertIconUrl(src, state.batchRecolorMode);
+            try {
+              const file = new File([converted.blob], `themed-batch.${converted.ext}`, {
+                type: converted.mime,
+              });
+              const uploaded = await API.uploadIcon(file);
+              filename = uploaded.filename;
+              cache.set(cacheKey, filename);
+            } finally {
+              if (converted.previewUrl) URL.revokeObjectURL(converted.previewUrl);
+            }
+          }
+
+          await API.updateLink(link.id, {
+            icon_type: "upload",
+            icon_value: filename,
+            icon_original_type: orig.type,
+            icon_original_value: orig.value,
+          });
+          convertedCount++;
+        } catch {
+          failedCount++;
+        }
+      }
+
+      setBatchProgress(
+        true,
+        targets.length,
+        targets.length,
+        t("Fertig: {n} konvertiert", { n: convertedCount }) +
+          (failedCount ? t(", {n} übersprungen (z. B. externe CORS-URL)", { n: failedCount }) : "")
+      );
+      await reloadDashboard();
+      await refreshIconsGallery();
+      showToast(
+        failedCount
+          ? t("{n} Icons angepasst ({f} übersprungen)", { n: convertedCount, f: failedCount })
+          : t("{n} Icons ans Theme angepasst", { n: convertedCount })
+      );
+    } finally {
+      state.batchRecolorRunning = false;
+      syncBatchRecolorUI();
+    }
+  }
+
+  async function restoreAllOriginalIcons() {
+    if (state.batchRecolorRunning) return;
+    const targets = state.links.filter((l) => Boolean(l.icon_original_type && l.icon_original_value));
+    if (targets.length === 0) return;
+    if (!confirm(t("Originale für alle {n} umgefärbten Icons wiederherstellen?", { n: targets.length }))) return;
+
+    state.batchRecolorRunning = true;
+    syncBatchRecolorUI();
+    setBatchProgress(true, 0, targets.length, t("Stelle Originale wieder her (0 / {total})…", { total: targets.length }));
+
+    let restored = 0;
+    try {
+      for (let i = 0; i < targets.length; i++) {
+        const link = targets[i];
+        setBatchProgress(
+          true,
+          i,
+          targets.length,
+          t("Stelle „{title}“ wieder her ({i} / {total})…", { title: link.title, i: i + 1, total: targets.length })
+        );
+        await API.updateLink(link.id, {
+          icon_type: link.icon_original_type,
+          icon_value: link.icon_original_value,
+          clear_icon_original: true,
+        });
+        restored++;
+      }
+      setBatchProgress(true, targets.length, targets.length, t("{n} Original-Icon(s) wiederhergestellt", { n: restored }));
+      await reloadDashboard();
+      showToast(t("{n} Original-Icon(s) wiederhergestellt", { n: restored }));
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      state.batchRecolorRunning = false;
+      syncBatchRecolorUI();
+    }
   }
 
   function bindDesignControls() {
@@ -1394,12 +1869,23 @@
         designDraft.background_type = "image";
         designDraft.background_value = res.url;
         syncDesignControlsUI();
-        showToast("Hintergrundbild hochgeladen – bitte noch speichern");
+        showToast(t("Hintergrundbild hochgeladen – bitte noch speichern"));
       } catch (err) {
         showToast(err.message, "error");
       } finally {
         bgInput.value = "";
       }
+    });
+
+    document.getElementById("set-custom-css").addEventListener("input", updateCustomCssSize);
+    document.getElementById("set-custom-css").addEventListener("keydown", (e) => {
+      // Tab im CSS-Editor als Einrückung statt Fokuswechsel
+      if (e.key !== "Tab" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      const ta = e.target;
+      const start = ta.selectionStart;
+      ta.setRangeText("  ", start, ta.selectionEnd, "end");
+      updateCustomCssSize();
     });
 
     document.getElementById("set-bg-blur").addEventListener("input", (e) => {
@@ -1430,15 +1916,193 @@
         background_value: designDraft.background_value,
         background_blur: Number(document.getElementById("set-bg-blur").value),
         background_opacity: Number(document.getElementById("set-bg-opacity").value) / 100,
+        language: document.getElementById("set-language").value,
+        custom_css: document.getElementById("set-custom-css").value,
       };
       try {
         state.settings = await API.updateSettings(payload);
+        if (I18N.syncSetting(state.settings.language)) return;
         ThemeHelper.applySettings(state.settings);
-        showToast("Design-Einstellungen gespeichert");
+        showToast(t("Design-Einstellungen gespeichert"));
       } catch (err) {
         showToast(err.message, "error");
       }
     });
+  }
+
+  // ==================== WIDGETS SETTINGS ====================
+
+  function updateFreshRssSelectionSummary() {
+    const el = document.getElementById("freshrss-selection-summary");
+    if (!el) return;
+    const count = state.freshrssSelectedIds.size;
+    if (count === 0) {
+      el.textContent = t("Alle abonnierten Feeds aktiv (keine Filterung)");
+    } else if (state.freshrssFeeds.length > 0) {
+      el.textContent = t("{n} von {total} Feeds ausgewählt", { n: count, total: state.freshrssFeeds.length });
+    } else {
+      el.textContent = t("{n} Feed(s) ausgewählt", { n: count });
+    }
+  }
+
+  function renderFreshRssFeedsList() {
+    const wrap = document.getElementById("freshrss-feeds-wrap");
+    const list = document.getElementById("freshrss-feeds-list");
+    if (!wrap || !list) return;
+
+    updateFreshRssSelectionSummary();
+
+    if (state.freshrssFeeds.length === 0) {
+      wrap.classList.add("hidden");
+      list.innerHTML = "";
+      return;
+    }
+
+    wrap.classList.remove("hidden");
+    list.innerHTML = "";
+
+    const q = state.freshrssFilter;
+    const filtered = state.freshrssFeeds.filter(
+      (f) =>
+        !q ||
+        f.title.toLowerCase().includes(q) ||
+        f.category.toLowerCase().includes(q) ||
+        (f.url || "").toLowerCase().includes(q)
+    );
+
+    if (filtered.length === 0) {
+      list.innerHTML = `<div class="muted small" style="padding:0.5rem;">${escapeHtml(t("Keine Feeds passen zum Filter."))}</div>`;
+      return;
+    }
+
+    // Nach Kategorie gruppieren
+    const groups = new Map();
+    for (const feed of filtered) {
+      const cat = feed.category || t("Allgemein");
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat).push(feed);
+    }
+
+    for (const [catName, feeds] of groups.entries()) {
+      const groupEl = document.createElement("div");
+      groupEl.className = "freshrss-cat-group";
+
+      const head = document.createElement("div");
+      head.className = "freshrss-cat-head";
+      head.textContent = `${catName} (${feeds.length})`;
+      groupEl.appendChild(head);
+
+      for (const feed of feeds) {
+        const row = document.createElement("label");
+        row.className = "freshrss-feed-item";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = state.freshrssSelectedIds.has(feed.id);
+        cb.addEventListener("change", () => {
+          if (cb.checked) state.freshrssSelectedIds.add(feed.id);
+          else state.freshrssSelectedIds.delete(feed.id);
+          updateFreshRssSelectionSummary();
+        });
+        row.appendChild(cb);
+
+        const titleSpan = document.createElement("span");
+        titleSpan.className = "freshrss-feed-title";
+        titleSpan.textContent = feed.title;
+        titleSpan.title = feed.url || feed.id;
+        row.appendChild(titleSpan);
+
+        groupEl.appendChild(row);
+      }
+
+      list.appendChild(groupEl);
+    }
+  }
+
+  async function onLoadFreshRssFeeds() {
+    const btn = document.getElementById("freshrss-load-feeds-btn");
+    const oldText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = t("Verbinde…");
+    try {
+      const url = document.getElementById("set-freshrss-url").value.trim();
+      const username = document.getElementById("set-freshrss-user").value.trim();
+      const password = document.getElementById("set-freshrss-pass").value.trim();
+      const res = await API.listFreshRssFeeds({
+        url: url || undefined,
+        username: username || undefined,
+        password: password || undefined,
+      });
+      state.freshrssFeeds = res.feeds || [];
+      renderFreshRssFeedsList();
+      showToast(t("{n} Feeds von FreshRSS geladen", { n: state.freshrssFeeds.length }));
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = oldText;
+    }
+  }
+
+  function populateWidgetsForm() {
+    const s = state.settings;
+    document.getElementById("set-weather-enabled").checked = Boolean(s.weather_enabled);
+    document.getElementById("set-weather-location").value = s.weather_location || "";
+    document.getElementById("set-weather-unit").value = s.weather_unit || "celsius";
+    document.getElementById("set-weather-position").value = s.weather_position || "below_search";
+    document.getElementById("set-rss-enabled").checked = Boolean(s.rss_enabled);
+    document.getElementById("set-rss-feeds").value = s.rss_feeds || "";
+    document.getElementById("set-rss-max").value = String(s.rss_max_items || 6);
+
+    const frEnabled = Boolean(s.freshrss_enabled);
+    document.getElementById("set-freshrss-enabled").checked = frEnabled;
+    document.getElementById("freshrss-config-box").classList.toggle("hidden", !frEnabled);
+    document.getElementById("set-freshrss-url").value = s.freshrss_url || "";
+    document.getElementById("set-freshrss-user").value = s.freshrss_username || "";
+    const passInput = document.getElementById("set-freshrss-pass");
+    passInput.value = "";
+    passInput.placeholder = s.freshrss_has_password
+      ? t("Gespeichert (leer lassen zum Beibehalten)")
+      : t("API-Passwort (Profil → API-Verwaltung)");
+    document.getElementById("set-freshrss-unread").checked = Boolean(s.freshrss_unread_only);
+    state.freshrssSelectedIds = new Set(Array.isArray(s.freshrss_feed_ids) ? s.freshrss_feed_ids : []);
+    renderFreshRssFeedsList();
+
+    document.getElementById("set-cal-enabled").checked = Boolean(s.calendar_enabled);
+    document.getElementById("set-cal-urls").value = s.calendar_ics_urls || "";
+    document.getElementById("set-cal-max").value = String(s.calendar_max_events || 3);
+  }
+
+  async function onSaveWidgetsSettings(e) {
+    e.preventDefault();
+    const passVal = document.getElementById("set-freshrss-pass").value.trim();
+    const payload = {
+      weather_enabled: document.getElementById("set-weather-enabled").checked,
+      weather_location: document.getElementById("set-weather-location").value.trim(),
+      weather_unit: document.getElementById("set-weather-unit").value,
+      weather_position: document.getElementById("set-weather-position").value,
+      rss_enabled: document.getElementById("set-rss-enabled").checked,
+      rss_feeds: document.getElementById("set-rss-feeds").value.trim(),
+      rss_max_items: Number(document.getElementById("set-rss-max").value) || 6,
+      freshrss_enabled: document.getElementById("set-freshrss-enabled").checked,
+      freshrss_url: document.getElementById("set-freshrss-url").value.trim(),
+      freshrss_username: document.getElementById("set-freshrss-user").value.trim(),
+      freshrss_feed_ids: Array.from(state.freshrssSelectedIds),
+      freshrss_unread_only: document.getElementById("set-freshrss-unread").checked,
+      calendar_enabled: document.getElementById("set-cal-enabled").checked,
+      calendar_ics_urls: document.getElementById("set-cal-urls").value.trim(),
+      calendar_max_events: Number(document.getElementById("set-cal-max").value) || 3,
+    };
+    if (passVal) {
+      payload.freshrss_password = passVal;
+    }
+    try {
+      state.settings = await API.updateSettings(payload);
+      populateWidgetsForm();
+      showToast(t("Widget-Einstellungen gespeichert"));
+    } catch (err) {
+      showToast(err.message, "error");
+    }
   }
 
   // ==================== SEARCH SETTINGS ====================
@@ -1462,7 +2126,7 @@
     };
     try {
       state.settings = await API.updateSettings(payload);
-      showToast("Sucheinstellungen gespeichert");
+      showToast(t("Sucheinstellungen gespeichert"));
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -1476,7 +2140,7 @@
     list.innerHTML = "";
 
     if (!state.customBangs || state.customBangs.length === 0) {
-      list.innerHTML = `<div class="muted small">Noch keine eigenen !-Befehle angelegt.</div>`;
+      list.innerHTML = `<div class="muted small">${escapeHtml(t("Noch keine eigenen !-Befehle angelegt."))}</div>`;
       return;
     }
 
@@ -1505,13 +2169,13 @@
       const editBtn = document.createElement("button");
       editBtn.type = "button";
       editBtn.className = "btn btn-ghost btn-sm";
-      editBtn.textContent = "Bearbeiten";
+      editBtn.textContent = t("Bearbeiten");
       editBtn.addEventListener("click", () => startEditBang(bang));
 
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "btn btn-danger btn-sm";
-      delBtn.textContent = "Löschen";
+      delBtn.textContent = t("Löschen");
       delBtn.addEventListener("click", () => deleteBang(bang));
 
       actions.appendChild(editBtn);
@@ -1527,7 +2191,7 @@
     document.getElementById("bang-label").value = bang.label;
     document.getElementById("bang-url").value = bang.url_template;
     document.getElementById("bang-desc").value = bang.description || "";
-    document.getElementById("bang-save-btn").textContent = "Änderungen speichern";
+    document.getElementById("bang-save-btn").textContent = t("Änderungen speichern");
     document.getElementById("bang-cancel-btn").classList.remove("hidden");
     document.getElementById("bang-trigger").focus();
   }
@@ -1535,7 +2199,7 @@
   function resetBangForm() {
     document.getElementById("bang-id").value = "";
     document.getElementById("bang-form").reset();
-    document.getElementById("bang-save-btn").textContent = "Befehl hinzufügen";
+    document.getElementById("bang-save-btn").textContent = t("Befehl hinzufügen");
     document.getElementById("bang-cancel-btn").classList.add("hidden");
   }
 
@@ -1551,10 +2215,10 @@
     try {
       if (id) {
         await API.updateBang(id, payload);
-        showToast("Befehl aktualisiert");
+        showToast(t("Befehl aktualisiert"));
       } else {
         await API.createBang(payload);
-        showToast("Eigener !-Befehl hinzugefügt");
+        showToast(t("Eigener !-Befehl hinzugefügt"));
       }
       resetBangForm();
       await reloadDashboard();
@@ -1564,14 +2228,14 @@
   }
 
   async function deleteBang(bang) {
-    if (!confirm(`Befehl „${bang.trigger}“ (${bang.label}) wirklich löschen?`)) return;
+    if (!confirm(t("Befehl „{trigger}“ ({label}) wirklich löschen?", { trigger: bang.trigger, label: bang.label }))) return;
     try {
       await API.deleteBang(bang.id);
       if (document.getElementById("bang-id").value === String(bang.id)) {
         resetBangForm();
       }
       await reloadDashboard();
-      showToast("Befehl gelöscht");
+      showToast(t("Befehl gelöscht"));
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -1592,7 +2256,7 @@
     link.href = buildBookmarkletCode();
     link.addEventListener("click", (e) => {
       e.preventDefault();
-      showToast("Ziehe diesen Button in deine Browser-Lesezeichenleiste oder nutze „Code kopieren“.");
+      showToast(t("Ziehe diesen Button in deine Browser-Lesezeichenleiste oder nutze „Code kopieren“."));
     });
   }
 
@@ -1600,14 +2264,34 @@
     const code = buildBookmarkletCode();
     try {
       await navigator.clipboard.writeText(code);
-      showToast("Bookmarklet-Code in Zwischenablage kopiert");
+      showToast(t("Bookmarklet-Code in Zwischenablage kopiert"));
     } catch {
-      prompt("Bookmarklet-Code kopieren:", code);
+      prompt(t("Bookmarklet-Code kopieren:"), code);
     }
   }
 
   async function handleQuickAddFromQuery() {
     const params = new URLSearchParams(window.location.search);
+
+    // Direkt-Sprung aus dem Dashboard (Kontextmenü / Bearbeitungsmodus): ?edit_link=ID
+    const editId = Number(params.get("edit_link"));
+    if (editId) {
+      history.replaceState({}, "", window.location.pathname);
+      const link = state.links.find((l) => l.id === editId);
+      if (!link) {
+        showToast(t("Link nicht gefunden"), "error");
+        return;
+      }
+      const cat = state.categories.find((c) => c.id === link.category_id);
+      if (cat && cat.workspace_id && cat.workspace_id !== state.activeWorkspaceId) {
+        state.activeWorkspaceId = cat.workspace_id;
+        renderWorkspacesBar();
+        renderCategoriesManager();
+      }
+      openLinkModal(link, link.category_id);
+      return;
+    }
+
     if (!params.get("quick_add")) return;
 
     const url = (params.get("url") || "").trim();
@@ -1616,7 +2300,7 @@
 
     if (state.categories.length === 0) {
       try {
-        await API.createCategory({ name: "Lesezeichen", icon: "🔖" });
+        await API.createCategory({ name: t("Lesezeichen"), icon: "🔖" });
         await reloadDashboard();
       } catch (err) {
         showToast(err.message, "error");
@@ -1637,7 +2321,7 @@
     const foldersMap = new Map();
 
     function ensureFolder(name) {
-      const clean = (name || "Importiert").trim() || "Importiert";
+      const clean = (name || t("Importiert")).trim() || t("Importiert");
       if (!foldersMap.has(clean)) {
         foldersMap.set(clean, []);
       }
@@ -1685,13 +2369,13 @@
 
     const rootDl = doc.querySelector("dl");
     if (rootDl) {
-      walkDl(rootDl, "Lesezeichen");
+      walkDl(rootDl, t("Lesezeichen"));
     } else {
       // Fallback: alle http(s)-Links einsammeln
       doc.querySelectorAll("a[href]").forEach((a) => {
         const href = (a.getAttribute("href") || "").trim();
         if (/^https?:\/\//i.test(href)) {
-          ensureFolder("Lesezeichen").push({
+          ensureFolder(t("Lesezeichen")).push({
             title: (a.textContent.trim() || ThemeHelper.extractHost(href)).slice(0, 80),
             url: href,
             selected: true,
@@ -1714,14 +2398,14 @@
       const text = await file.text();
       const parsed = parseNetscapeBookmarksHtml(text);
       if (parsed.length === 0) {
-        showToast("Keine gültigen http(s)-Lesezeichen in dieser Datei gefunden", "error");
+        showToast(t("Keine gültigen http(s)-Lesezeichen in dieser Datei gefunden"), "error");
         return;
       }
       state.parsedBookmarks = parsed;
       renderBookmarksImportTree();
       openModal("bookmarks-modal");
     } catch (err) {
-      showToast(`Datei konnte nicht gelesen werden: ${err.message}`, "error");
+      showToast(t("Datei konnte nicht gelesen werden: {msg}", { msg: err.message }), "error");
     }
   }
 
@@ -1734,7 +2418,7 @@
       count += sel;
     }
     document.getElementById("bm-selection-summary").textContent =
-      `${count} ${count === 1 ? "Link" : "Links"} aus ${folders} ${folders === 1 ? "Ordner" : "Ordnern"} ausgewählt`;
+      tn(count, "{n} Link", "{n} Links") + " " + tn(folders, "aus {n} Ordner ausgewählt", "aus {n} Ordnern ausgewählt");
     document.getElementById("bm-confirm-import").disabled = count === 0;
   }
 
@@ -1835,19 +2519,22 @@
 
     const btn = document.getElementById("bm-confirm-import");
     btn.disabled = true;
-    btn.textContent = "Importiere…";
+    btn.textContent = t("Importiere…");
     try {
-      const res = await API.importBookmarks({ categories });
+      const res = await API.importBookmarks({
+        workspace_id: state.activeWorkspaceId || undefined,
+        categories,
+      });
       closeModal("bookmarks-modal");
       await reloadDashboard();
       showToast(
-        `${res.imported_links} Lesezeichen importiert (${res.imported_categories} neue Kategorien)`
+        t("{n} Lesezeichen importiert ({c} neue Kategorien)", { n: res.imported_links, c: res.imported_categories })
       );
     } catch (err) {
       showToast(err.message, "error");
     } finally {
       btn.disabled = false;
-      btn.textContent = "Ausgewählte importieren";
+      btn.textContent = t("Ausgewählte importieren");
     }
   }
 
@@ -1861,16 +2548,17 @@
     const logoutBtn = document.getElementById("logout-btn");
 
     if (state.authEnabled) {
-      statusText.textContent = "Passwortschutz ist aktiv. Die Einstellungsseite ist geschützt.";
+      statusText.textContent = t("Passwortschutz ist aktiv. Die Einstellungsseite ist geschützt.");
       currentWrap.classList.remove("hidden");
-      saveBtn.textContent = "Passwort ändern";
+      saveBtn.textContent = t("Passwort ändern");
       disableBtn.classList.remove("hidden");
       logoutBtn.classList.remove("hidden");
     } else {
-      statusText.textContent =
-        "Passwortschutz ist derzeit deaktiviert. Jeder im Netzwerk kann Einstellungen ändern.";
+      statusText.textContent = t(
+        "Passwortschutz ist derzeit deaktiviert. Jeder im Netzwerk kann Einstellungen ändern."
+      );
       currentWrap.classList.add("hidden");
-      saveBtn.textContent = "Passwortschutz aktivieren";
+      saveBtn.textContent = t("Passwortschutz aktivieren");
       disableBtn.classList.add("hidden");
       logoutBtn.classList.add("hidden");
     }
@@ -1883,11 +2571,11 @@
     const confirmPw = document.getElementById("pw-confirm").value;
 
     if (next.length < 4) {
-      showToast("Passwort muss mindestens 4 Zeichen lang sein", "error");
+      showToast(t("Passwort muss mindestens 4 Zeichen lang sein"), "error");
       return;
     }
     if (next !== confirmPw) {
-      showToast("Passwörter stimmen nicht überein", "error");
+      showToast(t("Passwörter stimmen nicht überein"), "error");
       return;
     }
 
@@ -1901,7 +2589,7 @@
       state.authenticated = true;
       document.getElementById("password-form").reset();
       updateSecurityUI();
-      showToast("Passwort gespeichert");
+      showToast(t("Passwort gespeichert"));
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -1910,17 +2598,17 @@
   async function onDisablePassword() {
     const current = document.getElementById("pw-current").value;
     if (!current) {
-      showToast("Bitte zuerst das aktuelle Passwort eingeben", "error");
+      showToast(t("Bitte zuerst das aktuelle Passwort eingeben"), "error");
       document.getElementById("pw-current").focus();
       return;
     }
-    if (!confirm("Passwortschutz für die Einstellungsseite wirklich deaktivieren?")) return;
+    if (!confirm(t("Passwortschutz für die Einstellungsseite wirklich deaktivieren?"))) return;
     try {
       await API.updatePassword({ enabled: false, current_password: current });
       state.authEnabled = false;
       document.getElementById("password-form").reset();
       updateSecurityUI();
-      showToast("Passwortschutz deaktiviert");
+      showToast(t("Passwortschutz deaktiviert"));
     } catch (err) {
       showToast(err.message, "error");
     }
@@ -1937,14 +2625,40 @@
       a.download = `kubstart-backup-${date}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("Backup heruntergeladen");
+      showToast(t("Backup heruntergeladen"));
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function onExportBookmarks() {
+    try {
+      const res = await fetch(API.bookmarksExportUrl(), { credentials: "same-origin" });
+      if (!res.ok) {
+        let msg = t("HTTP-Fehler {status}", { status: res.status });
+        try {
+          const data = await res.json();
+          if (data?.error) msg = I18N.tServer(data.error);
+        } catch {
+          // keine JSON-Fehlermeldung
+        }
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `kubstart-bookmarks-${new Date().toISOString().slice(0, 10)}.html`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(t("Lesezeichen-Datei heruntergeladen"));
     } catch (err) {
       showToast(err.message, "error");
     }
   }
 
   async function onImportBackup(file) {
-    if (!confirm("Alle aktuellen Kategorien und Links werden durch das Backup ersetzt. Fortfahren?")) {
+    if (!confirm(t("Alle aktuellen Kategorien und Links werden durch das Backup ersetzt. Fortfahren?"))) {
       return;
     }
     try {
@@ -1952,11 +2666,12 @@
       const parsed = JSON.parse(text);
       await API.importData(parsed);
       await reloadDashboard();
+      if (I18N.syncSetting(state.settings.language)) return;
       populateDesignForm();
       populateSearchForm();
-      showToast("Backup erfolgreich importiert");
+      showToast(t("Backup erfolgreich importiert"));
     } catch (err) {
-      showToast(`Import fehlgeschlagen: ${err.message}`, "error");
+      showToast(t("Import fehlgeschlagen: {msg}", { msg: err.message }), "error");
     }
   }
 

@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#17191a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="KubStart">
   <title>Einstellungen – KubStart</title>
+  <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32.png">
   <link rel="icon" type="image/png" sizes="192x192" href="/static/img/favicon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/static/img/favicon-180.png">
@@ -67,6 +72,7 @@
       <button class="tab active" data-tab="links" role="tab">Links &amp; Kategorien</button>
       <button class="tab" data-tab="design" role="tab">Design &amp; Darstellung</button>
       <button class="tab" data-tab="search" role="tab">Suche</button>
+      <button class="tab" data-tab="widgets" role="tab">Widgets</button>
       <button class="tab" data-tab="security" role="tab">Sicherheit &amp; Backup</button>
     </nav>
 
@@ -84,6 +90,18 @@
         </div>
       </div>
 
+      <div class="workspaces-settings-bar">
+        <div class="workspaces-settings-left">
+          <span class="workspaces-settings-label">Workspaces</span>
+          <div id="settings-workspaces-tabs" class="workspaces-settings-tabs" role="tablist"></div>
+        </div>
+        <div class="workspaces-settings-actions">
+          <button type="button" id="add-workspace-btn" class="btn btn-ghost btn-sm">+ Workspace</button>
+          <button type="button" id="edit-workspace-btn" class="btn btn-ghost btn-sm">Umbenennen</button>
+          <button type="button" id="delete-workspace-btn" class="btn btn-danger btn-sm hidden">Löschen</button>
+        </div>
+      </div>
+
       <div id="categories-manager" class="categories-manager"></div>
     </section>
 
@@ -93,6 +111,14 @@
         <div class="card">
           <h3>Allgemein</h3>
           <div class="form-stack">
+            <div class="field">
+              <label for="set-language">Sprache / Language</label>
+              <select id="set-language">
+                <option value="auto">Automatisch (Browser-Sprache)</option>
+                <option value="de">Deutsch</option>
+                <option value="en">English</option>
+              </select>
+            </div>
             <div class="field">
               <label for="set-title">Seitentitel</label>
               <input type="text" id="set-title" maxlength="80" placeholder="KubStart">
@@ -246,10 +272,46 @@
           </div>
         </div>
 
+        <div class="card full-span">
+          <h3>Eigenes CSS</h3>
+          <p class="muted small" data-i18n-html="customCssHint">Wird zusätzlich auf der Startseite geladen und überschreibt das Theme – z. B. <code>.link-card { border-radius: 2px; }</code> oder <code>:root { --accent: #ff6b6b; }</code>. Falls etwas kaputtgeht, öffne die Startseite mit <code>/?nocss</code>.</p>
+          <div class="field mt-sm">
+            <textarea id="set-custom-css" class="widget-textarea custom-css-textarea" spellcheck="false" autocomplete="off" placeholder="/* Eigenes CSS */&#10;.link-card {&#10;  border-radius: 2px;&#10;}"></textarea>
+            <span id="custom-css-size" class="muted small"></span>
+          </div>
+        </div>
+
         <div class="full-span form-actions-bar">
           <button type="submit" class="btn btn-accent">Design speichern</button>
         </div>
       </form>
+
+      <div id="batch-recolor-card" class="card mt-md">
+        <div class="batch-recolor-head">
+          <div>
+            <h3>Alle Icons ans aktive Theme anpassen (Batch)</h3>
+            <p class="muted small">Färbt alle geladenen Link-Icons in einem Rutsch in die Farben des aktuell ausgewählten Themes um. Das jeweilige Original-Icon wird automatisch gesichert und lässt sich jederzeit verlustfrei wiederherstellen.</p>
+          </div>
+          <span id="batch-recolor-swatches" class="icon-recolor-swatches" aria-hidden="true"></span>
+        </div>
+        <div class="batch-recolor-controls mt-sm">
+          <div class="segmented" id="batch-recolor-mode">
+            <button type="button" data-batch-mode="palette" class="active">Theme-Palette</button>
+            <button type="button" data-batch-mode="accent">Akzent</button>
+            <button type="button" data-batch-mode="secondary">Sekundär</button>
+            <button type="button" data-batch-mode="text">Textfarbe</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" id="batch-recolor-run" class="btn btn-accent btn-sm">Alle Icons konvertieren</button>
+            <button type="button" id="batch-recolor-restore" class="btn btn-ghost btn-sm hidden">↺ Alle Originale wiederherstellen</button>
+          </div>
+        </div>
+        <div id="batch-recolor-meta" class="muted small mt-sm"></div>
+        <div id="batch-recolor-progress-wrap" class="batch-progress-wrap hidden">
+          <div class="batch-progress-bar"><div id="batch-recolor-progress-fill" class="batch-progress-fill"></div></div>
+          <span id="batch-recolor-progress-text" class="muted small"></span>
+        </div>
+      </div>
     </section>
 
     <!-- Tab 3: Suche -->
@@ -280,10 +342,10 @@
                   <option value="antigravity">Antigravity</option>
                 </optgroup>
               </select>
-              <span class="muted small">ChatGPT, Claude, Gemini und Antigravity stehen außerdem jederzeit direkt als Schnellauswahl in der Suchleiste bereit (auch über <code>!gpt</code>, <code>!claude</code>, <code>!gemini</code>, <code>!agy</code>).</span>
+              <span class="muted small" data-i18n-html="aiHint">ChatGPT, Claude, Gemini und Antigravity stehen außerdem jederzeit direkt als Schnellauswahl in der Suchleiste bereit (auch über <code>!gpt</code>, <code>!claude</code>, <code>!gemini</code>, <code>!agy</code>).</span>
             </div>
             <div id="custom-search-url-wrap" class="field hidden">
-              <label for="set-search-custom">Such-URL (verwende <code>{query}</code> als Platzhalter)</label>
+              <label for="set-search-custom" data-i18n-html="customSearchUrlLabel">Such-URL (verwende <code>{query}</code> als Platzhalter)</label>
               <input type="url" id="set-search-custom" placeholder="https://searx.local/search?q={query}">
             </div>
             <div class="form-actions-bar">
@@ -294,7 +356,7 @@
 
         <div class="card">
           <h3>Eigene !-Befehle (Custom Bangs)</h3>
-          <p class="muted small">Definiere eigene Kürzel für die <code>!</code>-Autovervollständigung (z. B. <code>!nas</code>, <code>!jira</code>, <code>!aur</code>, <code>!docs</code>). Nutze <code>{query}</code> für den Suchbegriff.</p>
+          <p class="muted small" data-i18n-html="bangsHint">Definiere eigene Kürzel für die <code>!</code>-Autovervollständigung (z. B. <code>!nas</code>, <code>!jira</code>, <code>!aur</code>, <code>!docs</code>). Nutze <code>{query}</code> für den Suchbegriff.</p>
           <form id="bang-form" class="form-stack mt-sm">
             <input type="hidden" id="bang-id">
             <div class="two-col">
@@ -326,7 +388,138 @@
       </div>
     </section>
 
-    <!-- Tab 4: Sicherheit & Backup -->
+    <!-- Tab 4: Info-Widgets (Wetter, RSS/Atom, ICS-Kalender) -->
+    <section id="tab-widgets" class="tab-panel">
+      <form id="widgets-form" class="settings-grid">
+        <div class="card">
+          <h3>Wetter (Open-Meteo)</h3>
+          <p class="muted small">Komplett ohne API-Key über Open-Meteo. Zeigt aktuelle Temperatur, gefühlte Temp, Wind, Luftfeuchte &amp; 3-Tage-Vorschau.</p>
+          <div class="form-stack mt-sm">
+            <label class="toggle-row">
+              <span>Wetter-Widget aktivieren</span>
+              <input type="checkbox" id="set-weather-enabled">
+            </label>
+            <div class="field">
+              <label for="set-weather-location">Ort oder Koordinaten (Lat, Lon)</label>
+              <input type="text" id="set-weather-location" maxlength="80" placeholder="z. B. Berlin oder 52.52, 13.40">
+            </div>
+            <div class="two-col">
+              <div class="field">
+                <label for="set-weather-unit">Einheit</label>
+                <select id="set-weather-unit">
+                  <option value="celsius">Celsius (°C)</option>
+                  <option value="fahrenheit">Fahrenheit (°F)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="set-weather-position">Position</label>
+                <select id="set-weather-position">
+                  <option value="below_search">Unter der Suchleiste</option>
+                  <option value="above_search">Über der Suchleiste</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>RSS &amp; Atom-Feeds &amp; FreshRSS</h3>
+          <p class="muted small" data-i18n-html="feedsHint">Nutze direkte Feed-URLs (<code>Name | URL</code>), deine eigene <strong>FreshRSS</strong>-Instanz oder beides kombiniert.</p>
+          <div class="form-stack mt-sm">
+            <label class="toggle-row">
+              <span>Feed-Widget aktivieren</span>
+              <input type="checkbox" id="set-rss-enabled">
+            </label>
+            <div class="field">
+              <label for="set-rss-max">Maximale Einträge</label>
+              <select id="set-rss-max">
+                <option value="4">4 Einträge</option>
+                <option value="6">6 Einträge (Standard)</option>
+                <option value="8">8 Einträge</option>
+                <option value="12">12 Einträge</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="set-rss-feeds">Manuelle Feed-URLs (optional)</label>
+              <textarea id="set-rss-feeds" class="widget-textarea" spellcheck="false" placeholder="Heise | https://www.heise.de/rss/heise-atom.xml&#10;Rust | https://blog.rust-lang.org/feed.xml"></textarea>
+            </div>
+
+            <div class="freshrss-section">
+              <label class="toggle-row">
+                <span>Mit FreshRSS verbinden (Google-Reader-API)</span>
+                <input type="checkbox" id="set-freshrss-enabled">
+              </label>
+
+              <div id="freshrss-config-box" class="freshrss-config-box hidden">
+                <div class="field">
+                  <label for="set-freshrss-url">FreshRSS-URL</label>
+                  <input type="url" id="set-freshrss-url" placeholder="https://rss.local">
+                </div>
+                <div class="two-col">
+                  <div class="field">
+                    <label for="set-freshrss-user">Benutzername</label>
+                    <input type="text" id="set-freshrss-user" autocomplete="username" placeholder="z. B. norman">
+                  </div>
+                  <div class="field">
+                    <label for="set-freshrss-pass">API-Passwort</label>
+                    <input type="password" id="set-freshrss-pass" autocomplete="off" placeholder="API-Passwort (Profil → API-Verwaltung)">
+                  </div>
+                </div>
+                <label class="toggle-row">
+                  <span>Nur ungelesene Artikel anzeigen</span>
+                  <input type="checkbox" id="set-freshrss-unread">
+                </label>
+                <div class="freshrss-actions-row">
+                  <button type="button" id="freshrss-load-feeds-btn" class="btn btn-ghost btn-sm">Feeds von FreshRSS laden</button>
+                  <span id="freshrss-selection-summary" class="muted small">Alle Feeds aktiv</span>
+                </div>
+
+                <div id="freshrss-feeds-wrap" class="freshrss-feeds-wrap hidden">
+                  <div class="freshrss-picker-bar">
+                    <input type="search" id="freshrss-feed-filter" class="selfhst-search-input" placeholder="FreshRSS-Feeds filtern…">
+                    <button type="button" id="freshrss-select-all" class="btn btn-ghost btn-sm">Alle</button>
+                    <button type="button" id="freshrss-select-none" class="btn btn-ghost btn-sm">Zurücksetzen</button>
+                  </div>
+                  <div id="freshrss-feeds-list" class="freshrss-feeds-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card full-span">
+          <h3>ICS-Kalender (Nächste Termine)</h3>
+          <p class="muted small" data-i18n-html="icsHint">Eine ICS-URL pro Zeile (z. B. Nextcloud, Radicale, Fastmail oder Google-Kalender Privat-ICS), optional als <code>Name | URL</code>.</p>
+          <div class="form-stack mt-sm">
+            <label class="toggle-row">
+              <span>Kalender-Widget aktivieren</span>
+              <input type="checkbox" id="set-cal-enabled">
+            </label>
+            <div class="two-col">
+              <div class="field">
+                <label for="set-cal-urls">ICS-URLs</label>
+                <textarea id="set-cal-urls" class="widget-textarea" spellcheck="false" placeholder="Privat | https://cloud.example.com/remote.php/dav/public-calendars/...?export"></textarea>
+              </div>
+              <div class="field">
+                <label for="set-cal-max">Angezeigte Termine</label>
+                <select id="set-cal-max">
+                  <option value="3">Nächste 3 Termine (Standard)</option>
+                  <option value="5">Nächste 5 Termine</option>
+                  <option value="8">Nächste 8 Termine</option>
+                  <option value="10">Nächste 10 Termine</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="full-span form-actions-bar">
+          <button type="submit" class="btn btn-accent">Widget-Einstellungen speichern</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Tab 5: Sicherheit & Backup -->
     <section id="tab-security" class="tab-panel">
       <div class="settings-grid">
         <div class="card">
@@ -359,6 +552,8 @@
             <button type="button" id="export-btn" class="btn btn-ghost">JSON-Backup herunterladen</button>
             <input type="file" id="import-input" accept="application/json,.json" class="hidden">
             <button type="button" id="import-btn" class="btn btn-ghost">JSON-Backup importieren…</button>
+            <button type="button" id="export-bookmarks-btn" class="btn btn-ghost">Als Browser-Lesezeichen (HTML) exportieren</button>
+            <span class="muted small">Die HTML-Datei lässt sich in jeden Browser importieren – praktisch als Notfall-Zugang, falls KubStart einmal nicht erreichbar ist.</span>
           </div>
         </div>
 
@@ -366,7 +561,7 @@
           <h3>Quick-Add-Bookmarklet &amp; Browser-Lesezeichen</h3>
           <div class="two-col">
             <div class="form-stack">
-              <p class="muted small">Ziehe diesen Button in deine Browser-Lesezeichenleiste. Ein Klick auf einer beliebigen Web-App öffnet direkt das „Neuer Link“-Modal mit Titel, URL und automatischer <code>selfh.st/icons</code>-Suche.</p>
+              <p class="muted small" data-i18n-html="bookmarkletHint">Ziehe diesen Button in deine Browser-Lesezeichenleiste. Ein Klick auf einer beliebigen Web-App öffnet direkt das „Neuer Link“-Modal mit Titel, URL und automatischer <code>selfh.st/icons</code>-Suche.</p>
               <div class="bookmarklet-box">
                 <a id="bookmarklet-link" href="#" class="bookmarklet-drag" title="In die Lesezeichenleiste ziehen">+ Zu KubStart</a>
                 <button type="button" id="copy-bookmarklet-btn" class="btn btn-ghost btn-sm">Code kopieren</button>
@@ -383,6 +578,31 @@
     </section>
   </div>
 
+  <!-- Modal: Workspace erstellen / bearbeiten -->
+  <div id="workspace-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal card">
+      <div class="modal-header">
+        <h3 id="ws-modal-title">Neuer Workspace</h3>
+        <button type="button" class="modal-close" data-close-modal="workspace-modal">&times;</button>
+      </div>
+      <form id="workspace-form" class="form-stack">
+        <input type="hidden" id="ws-id">
+        <div class="field">
+          <label for="ws-name">Name</label>
+          <input type="text" id="ws-name" required maxlength="40" placeholder="z. B. Homelab, Dev, Privat">
+        </div>
+        <div class="field">
+          <label for="ws-icon">Emoji / Symbol (optional)</label>
+          <input type="text" id="ws-icon" maxlength="8" placeholder="z. B. 🖥️, 💻, 🏠">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="workspace-modal">Abbrechen</button>
+          <button type="submit" class="btn btn-accent">Speichern</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Modal: Kategorie erstellen / bearbeiten -->
   <div id="category-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal card">
@@ -392,6 +612,10 @@
       </div>
       <form id="category-form" class="form-stack">
         <input type="hidden" id="cat-id">
+        <div class="field">
+          <label for="cat-workspace">Workspace</label>
+          <select id="cat-workspace" required></select>
+        </div>
         <div class="field">
           <label for="cat-name">Name</label>
           <input type="text" id="cat-name" required maxlength="60" placeholder="z. B. Homelab, Medien, Netzwerk">
@@ -454,9 +678,33 @@
         </div>
 
         <label class="toggle-row">
-          <span>Status &amp; Latenz periodisch prüfen (Healthcheck)</span>
+          <span>Status, Latenz &amp; SSL-Zertifikat prüfen (Healthcheck)</span>
           <input type="checkbox" id="link-healthcheck">
         </label>
+
+        <div id="hc-advanced-box" class="hc-advanced-box hidden">
+          <div class="three-col">
+            <div class="field">
+              <label for="link-hc-interval">Prüfintervall</label>
+              <select id="link-hc-interval">
+                <option value="15">Alle 15 Sek.</option>
+                <option value="30">Alle 30 Sek.</option>
+                <option value="45">Alle 45 Sek. (Standard)</option>
+                <option value="60">Alle 60 Sek.</option>
+                <option value="120">Alle 2 Min.</option>
+                <option value="300">Alle 5 Min.</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="link-hc-status">Erwarteter HTTP-Status</label>
+              <input type="text" id="link-hc-status" inputmode="numeric" maxlength="3" placeholder="leer = < 500 (z. B. 200)">
+            </div>
+            <div class="field">
+              <label for="link-hc-keyword">Keyword im Body (optional)</label>
+              <input type="text" id="link-hc-keyword" maxlength="120" placeholder="z. B. ok oder Proxmox">
+            </div>
+          </div>
+        </div>
 
         <!-- Icon-Konfiguration -->
         <div class="icon-config-box">
@@ -592,6 +840,8 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <script src="/static/js/i18n-en.js"></script>
+  <script src="/static/js/i18n.js"></script>
   <script src="/static/js/api.js"></script>
   <script src="/static/js/theme.js"></script>
   <script src="/static/js/icon-theme.js"></script>

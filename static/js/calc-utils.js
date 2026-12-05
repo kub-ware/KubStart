@@ -3,115 +3,115 @@ const KubCalc = (() => {
 
   const HELP_ITEMS = [
     {
-      category: "Mathe & Strom",
+      category: t("Mathe & Strom"),
       example: "= (1024 * 64) / 8",
-      desc: "Rechnen, Potenzen (2^16), Prozent (249 + 19%) & Watt-Kosten (= 35W 0.32)",
+      desc: t("Rechnen, Potenzen (2^16), Prozent (249 + 19%) & Watt-Kosten (= 35W 0.32)"),
     },
     {
-      category: "Netzwerk & Ports",
+      category: t("Netzwerk & Ports"),
       example: "= 192.168.10.0/24",
-      desc: "CIDR-Subnetz, Maske ↔ Prefix (= /26) & Port-Lookup (= port 8006 / ssh)",
+      desc: t("CIDR-Subnetz, Maske ↔ Prefix (= /26) & Port-Lookup (= port 8006 / ssh)"),
     },
     {
-      category: "Speicher & Speed",
+      category: t("Speicher & Speed"),
       example: "= 64 GiB in GB",
-      desc: "GiB ↔ GB, Transferzeit (= 50 GB @ 1 Gbit), Bandbreite, °C ↔ °F & Zeit",
+      desc: t("GiB ↔ GB, Transferzeit (= 50 GB @ 1 Gbit), Bandbreite, °C ↔ °F & Zeit"),
     },
     {
-      category: "Linux & Farben",
+      category: t("Linux & Farben"),
       example: "= chmod 755",
       desc: "chmod (755 ↔ rwxr-xr-x), Hex/Bin (= hex 255) & Farben (= #C84B6B)",
     },
     {
-      category: "Zeit & Cron",
+      category: t("Zeit & Cron"),
       example: "= cron */15 * * * *",
-      desc: "Cron-Erklärer + nächste Läufe, Unix-Zeit (= now / = unix 1733260000)",
+      desc: t("Cron-Erklärer + nächste Läufe, Unix-Zeit (= now / = unix 1733260000)"),
     },
     {
-      category: "Krypto & Encode",
+      category: t("Krypto & Encode"),
       example: "= pw 24",
-      desc: "Passwort (= pw), Secret (= token 32), = uuid, = b64, = url & = sha256",
+      desc: t("Passwort (= pw), Secret (= token 32), = uuid, = b64, = url & = sha256"),
     },
   ];
 
   // ==================== OFFLINE PORT TABLE ====================
 
   const PORT_LIST = [
-    { port: 20, proto: "TCP", name: "FTP Data", desc: "File Transfer Protocol (Daten)" },
-    { port: 21, proto: "TCP", name: "FTP Control", desc: "File Transfer Protocol" },
-    { port: 22, proto: "TCP", name: "SSH / SFTP", desc: "Secure Shell" },
-    { port: 23, proto: "TCP", name: "Telnet", desc: "Unverschlüsselte Remote-Shell" },
-    { port: 25, proto: "TCP", name: "SMTP", desc: "E-Mail-Versand (Server-zu-Server)" },
-    { port: 53, proto: "TCP/UDP", name: "DNS", desc: "Domain Name System (Pi-hole / Unbound)" },
-    { port: 67, proto: "UDP", name: "DHCP Server", desc: "Dynamische IP-Vergabe" },
-    { port: 68, proto: "UDP", name: "DHCP Client", desc: "Dynamische IP-Vergabe" },
-    { port: 69, proto: "UDP", name: "TFTP", desc: "Trivial FTP (PXE Boot)" },
-    { port: 80, proto: "TCP", name: "HTTP", desc: "Webserver / Reverse Proxy" },
-    { port: 88, proto: "TCP/UDP", name: "Kerberos", desc: "Authentifizierung / Active Directory" },
-    { port: 110, proto: "TCP", name: "POP3", desc: "E-Mail-Abruf" },
-    { port: 111, proto: "TCP/UDP", name: "RPC / Portmapper", desc: "NFS / SunRPC" },
-    { port: 123, proto: "UDP", name: "NTP", desc: "Network Time Protocol" },
-    { port: 143, proto: "TCP", name: "IMAP", desc: "E-Mail-Abruf" },
-    { port: 161, proto: "UDP", name: "SNMP", desc: "Netzwerk-Monitoring" },
-    { port: 162, proto: "UDP", name: "SNMP Trap", desc: "SNMP Benachrichtigungen" },
-    { port: 389, proto: "TCP/UDP", name: "LDAP", desc: "Verzeichnisdienst" },
-    { port: 443, proto: "TCP/UDP", name: "HTTPS / QUIC", desc: "Verschlüsselter Webverkehr" },
-    { port: 445, proto: "TCP", name: "SMB / CIFS", desc: "Samba / Windows-Dateifreigabe" },
-    { port: 465, proto: "TCP", name: "SMTPS", desc: "SMTP über TLS" },
-    { port: 514, proto: "UDP", name: "Syslog", desc: "Zentrale Log-Erfassung" },
-    { port: 587, proto: "TCP", name: "SMTP Submission", desc: "E-Mail-Einlieferung (STARTTLS)" },
-    { port: 636, proto: "TCP", name: "LDAPS", desc: "LDAP über TLS" },
-    { port: 853, proto: "TCP/UDP", name: "DoT / DoQ", desc: "DNS over TLS / QUIC" },
-    { port: 873, proto: "TCP", name: "rsync", desc: "Dateisynchronisation" },
-    { port: 993, proto: "TCP", name: "IMAPS", desc: "IMAP über TLS" },
-    { port: 995, proto: "TCP", name: "POP3S", desc: "POP3 über TLS" },
-    { port: 1194, proto: "UDP/TCP", name: "OpenVPN", desc: "VPN-Tunnel" },
-    { port: 1433, proto: "TCP", name: "MS SQL", desc: "Microsoft SQL Server" },
-    { port: 1883, proto: "TCP", name: "MQTT", desc: "IoT / Smart-Home Broker (Mosquitto)" },
-    { port: 2049, proto: "TCP/UDP", name: "NFS", desc: "Network File System" },
-    { port: 2222, proto: "TCP", name: "SSH Alt / Git", desc: "Alternativer SSH-Port (Gitea / Forgejo)" },
-    { port: 2283, proto: "TCP", name: "Immich", desc: "Self-Hosted Foto- & Videoverwaltung" },
-    { port: 2375, proto: "TCP", name: "Docker API", desc: "Docker Daemon (unverschlüsselt)" },
-    { port: 2376, proto: "TCP", name: "Docker TLS", desc: "Docker Daemon über TLS" },
-    { port: 3000, proto: "TCP", name: "Grafana / Gitea / AdGuard", desc: "Häufiger Web-App & KubStart Default-Port" },
-    { port: 3001, proto: "TCP", name: "Uptime Kuma", desc: "Self-Hosted Monitoring" },
-    { port: 3306, proto: "TCP", name: "MySQL / MariaDB", desc: "Relationale Datenbank" },
-    { port: 3389, proto: "TCP/UDP", name: "RDP", desc: "Remote Desktop Protocol" },
-    { port: 4443, proto: "TCP", name: "HTTPS Alt", desc: "Alternativer HTTPS-Port" },
-    { port: 5000, proto: "TCP", name: "Synology DSM / Registry", desc: "DSM HTTP oder Docker Registry" },
-    { port: 5001, proto: "TCP", name: "Synology DSM HTTPS", desc: "Synology Webinterface (HTTPS)" },
-    { port: 5353, proto: "UDP", name: "mDNS / Bonjour", desc: "Multicast DNS (.local)" },
-    { port: 5432, proto: "TCP", name: "PostgreSQL", desc: "PostgreSQL Datenbank" },
-    { port: 5672, proto: "TCP", name: "RabbitMQ / AMQP", desc: "Message Broker" },
-    { port: 5900, proto: "TCP", name: "VNC", desc: "Virtual Network Computing" },
-    { port: 6379, proto: "TCP", name: "Redis / Valkey", desc: "In-Memory Key-Value Store" },
-    { port: 6443, proto: "TCP", name: "Kubernetes API", desc: "k8s / k3s API-Server" },
-    { port: 6767, proto: "TCP", name: "Bazarr", desc: "Untertitel-Verwaltung (*arr Stack)" },
-    { port: 7878, proto: "TCP", name: "Radarr", desc: "Film-Verwaltung (*arr Stack)" },
-    { port: 8000, proto: "TCP", name: "Paperless / HTTP Alt", desc: "Paperless-ngx / Dev-Server" },
-    { port: 8006, proto: "TCP", name: "Proxmox VE", desc: "Proxmox Virtual Environment Web-UI" },
-    { port: 8007, proto: "TCP", name: "Proxmox Backup Server", desc: "PBS Web-UI" },
-    { port: 8080, proto: "TCP", name: "HTTP Proxy / Traefik / qBit", desc: "Alternativer HTTP- & Dashboard-Port" },
-    { port: 8081, proto: "TCP", name: "HTTP Alt", desc: "Web-App / Admin-UI" },
-    { port: 8086, proto: "TCP", name: "InfluxDB", desc: "Time-Series Datenbank" },
-    { port: 8096, proto: "TCP", name: "Jellyfin / Emby", desc: "Medienserver Web-UI (HTTP)" },
-    { port: 8123, proto: "TCP", name: "Home Assistant", desc: "Smart-Home Webinterface" },
-    { port: 8181, proto: "TCP", name: "Tautulli", desc: "Plex-Monitoring" },
-    { port: 8443, proto: "TCP", name: "UniFi / HTTPS Alt", desc: "UniFi Network Controller / HTTPS" },
-    { port: 8883, proto: "TCP", name: "MQTTS", desc: "MQTT über TLS" },
-    { port: 8920, proto: "TCP", name: "Jellyfin / Emby HTTPS", desc: "Medienserver Web-UI (HTTPS)" },
-    { port: 8989, proto: "TCP", name: "Sonarr", desc: "Serien-Verwaltung (*arr Stack)" },
-    { port: 9000, proto: "TCP", name: "Portainer / MinIO / PHP-FPM", desc: "Container-UI / Object Storage" },
-    { port: 9001, proto: "TCP", name: "MinIO Console / Portainer Agent", desc: "MinIO Web-Konsole / Agent" },
-    { port: 9090, proto: "TCP", name: "Prometheus / Cockpit", desc: "Metriken-Server / Linux Cockpit" },
-    { port: 9100, proto: "TCP", name: "Node Exporter", desc: "Prometheus Host-Metriken" },
-    { port: 9443, proto: "TCP", name: "Portainer HTTPS", desc: "Portainer Web-UI (HTTPS)" },
-    { port: 9696, proto: "TCP", name: "Prowlarr", desc: "Indexer-Manager (*arr Stack)" },
-    { port: 11434, proto: "TCP", name: "Ollama", desc: "Lokale LLM API" },
-    { port: 27017, proto: "TCP", name: "MongoDB", desc: "NoSQL Dokumenten-Datenbank" },
-    { port: 32400, proto: "TCP", name: "Plex Media Server", desc: "Plex Web-UI & Streaming" },
-    { port: 41641, proto: "UDP", name: "Tailscale", desc: "Tailscale Mesh-VPN (WireGuard)" },
-    { port: 51820, proto: "UDP", name: "WireGuard", desc: "Modernes Kernel-VPN" },
+    { port: 20, proto: "TCP", name: "FTP Data", desc: t("File Transfer Protocol (Daten)") },
+    { port: 21, proto: "TCP", name: "FTP Control", desc: t("File Transfer Protocol") },
+    { port: 22, proto: "TCP", name: "SSH / SFTP", desc: t("Secure Shell") },
+    { port: 23, proto: "TCP", name: "Telnet", desc: t("Unverschlüsselte Remote-Shell") },
+    { port: 25, proto: "TCP", name: "SMTP", desc: t("E-Mail-Versand (Server-zu-Server)") },
+    { port: 53, proto: "TCP/UDP", name: "DNS", desc: t("Domain Name System (Pi-hole / Unbound)") },
+    { port: 67, proto: "UDP", name: "DHCP Server", desc: t("Dynamische IP-Vergabe") },
+    { port: 68, proto: "UDP", name: "DHCP Client", desc: t("Dynamische IP-Vergabe") },
+    { port: 69, proto: "UDP", name: "TFTP", desc: t("Trivial FTP (PXE Boot)") },
+    { port: 80, proto: "TCP", name: "HTTP", desc: t("Webserver / Reverse Proxy") },
+    { port: 88, proto: "TCP/UDP", name: "Kerberos", desc: t("Authentifizierung / Active Directory") },
+    { port: 110, proto: "TCP", name: "POP3", desc: t("E-Mail-Abruf") },
+    { port: 111, proto: "TCP/UDP", name: "RPC / Portmapper", desc: t("NFS / SunRPC") },
+    { port: 123, proto: "UDP", name: "NTP", desc: t("Network Time Protocol") },
+    { port: 143, proto: "TCP", name: "IMAP", desc: t("E-Mail-Abruf") },
+    { port: 161, proto: "UDP", name: "SNMP", desc: t("Netzwerk-Monitoring") },
+    { port: 162, proto: "UDP", name: "SNMP Trap", desc: t("SNMP Benachrichtigungen") },
+    { port: 389, proto: "TCP/UDP", name: "LDAP", desc: t("Verzeichnisdienst") },
+    { port: 443, proto: "TCP/UDP", name: "HTTPS / QUIC", desc: t("Verschlüsselter Webverkehr") },
+    { port: 445, proto: "TCP", name: "SMB / CIFS", desc: t("Samba / Windows-Dateifreigabe") },
+    { port: 465, proto: "TCP", name: "SMTPS", desc: t("SMTP über TLS") },
+    { port: 514, proto: "UDP", name: "Syslog", desc: t("Zentrale Log-Erfassung") },
+    { port: 587, proto: "TCP", name: "SMTP Submission", desc: t("E-Mail-Einlieferung (STARTTLS)") },
+    { port: 636, proto: "TCP", name: "LDAPS", desc: t("LDAP über TLS") },
+    { port: 853, proto: "TCP/UDP", name: "DoT / DoQ", desc: t("DNS over TLS / QUIC") },
+    { port: 873, proto: "TCP", name: "rsync", desc: t("Dateisynchronisation") },
+    { port: 993, proto: "TCP", name: "IMAPS", desc: t("IMAP über TLS") },
+    { port: 995, proto: "TCP", name: "POP3S", desc: t("POP3 über TLS") },
+    { port: 1194, proto: "UDP/TCP", name: "OpenVPN", desc: t("VPN-Tunnel") },
+    { port: 1433, proto: "TCP", name: "MS SQL", desc: t("Microsoft SQL Server") },
+    { port: 1883, proto: "TCP", name: "MQTT", desc: t("IoT / Smart-Home Broker (Mosquitto)") },
+    { port: 2049, proto: "TCP/UDP", name: "NFS", desc: t("Network File System") },
+    { port: 2222, proto: "TCP", name: "SSH Alt / Git", desc: t("Alternativer SSH-Port (Gitea / Forgejo)") },
+    { port: 2283, proto: "TCP", name: "Immich", desc: t("Self-Hosted Foto- & Videoverwaltung") },
+    { port: 2375, proto: "TCP", name: "Docker API", desc: t("Docker Daemon (unverschlüsselt)") },
+    { port: 2376, proto: "TCP", name: "Docker TLS", desc: t("Docker Daemon über TLS") },
+    { port: 3000, proto: "TCP", name: "Grafana / Gitea / AdGuard", desc: t("Häufiger Web-App & KubStart Default-Port") },
+    { port: 3001, proto: "TCP", name: "Uptime Kuma", desc: t("Self-Hosted Monitoring") },
+    { port: 3306, proto: "TCP", name: "MySQL / MariaDB", desc: t("Relationale Datenbank") },
+    { port: 3389, proto: "TCP/UDP", name: "RDP", desc: t("Remote Desktop Protocol") },
+    { port: 4443, proto: "TCP", name: "HTTPS Alt", desc: t("Alternativer HTTPS-Port") },
+    { port: 5000, proto: "TCP", name: "Synology DSM / Registry", desc: t("DSM HTTP oder Docker Registry") },
+    { port: 5001, proto: "TCP", name: "Synology DSM HTTPS", desc: t("Synology Webinterface (HTTPS)") },
+    { port: 5353, proto: "UDP", name: "mDNS / Bonjour", desc: t("Multicast DNS (.local)") },
+    { port: 5432, proto: "TCP", name: "PostgreSQL", desc: t("PostgreSQL Datenbank") },
+    { port: 5672, proto: "TCP", name: "RabbitMQ / AMQP", desc: t("Message Broker") },
+    { port: 5900, proto: "TCP", name: "VNC", desc: t("Virtual Network Computing") },
+    { port: 6379, proto: "TCP", name: "Redis / Valkey", desc: t("In-Memory Key-Value Store") },
+    { port: 6443, proto: "TCP", name: "Kubernetes API", desc: t("k8s / k3s API-Server") },
+    { port: 6767, proto: "TCP", name: "Bazarr", desc: t("Untertitel-Verwaltung (*arr Stack)") },
+    { port: 7878, proto: "TCP", name: "Radarr", desc: t("Film-Verwaltung (*arr Stack)") },
+    { port: 8000, proto: "TCP", name: "Paperless / HTTP Alt", desc: t("Paperless-ngx / Dev-Server") },
+    { port: 8006, proto: "TCP", name: "Proxmox VE", desc: t("Proxmox Virtual Environment Web-UI") },
+    { port: 8007, proto: "TCP", name: "Proxmox Backup Server", desc: t("PBS Web-UI") },
+    { port: 8080, proto: "TCP", name: "HTTP Proxy / Traefik / qBit", desc: t("Alternativer HTTP- & Dashboard-Port") },
+    { port: 8081, proto: "TCP", name: "HTTP Alt", desc: t("Web-App / Admin-UI") },
+    { port: 8086, proto: "TCP", name: "InfluxDB", desc: t("Time-Series Datenbank") },
+    { port: 8096, proto: "TCP", name: "Jellyfin / Emby", desc: t("Medienserver Web-UI (HTTP)") },
+    { port: 8123, proto: "TCP", name: "Home Assistant", desc: t("Smart-Home Webinterface") },
+    { port: 8181, proto: "TCP", name: "Tautulli", desc: t("Plex-Monitoring") },
+    { port: 8443, proto: "TCP", name: "UniFi / HTTPS Alt", desc: t("UniFi Network Controller / HTTPS") },
+    { port: 8883, proto: "TCP", name: "MQTTS", desc: t("MQTT über TLS") },
+    { port: 8920, proto: "TCP", name: "Jellyfin / Emby HTTPS", desc: t("Medienserver Web-UI (HTTPS)") },
+    { port: 8989, proto: "TCP", name: "Sonarr", desc: t("Serien-Verwaltung (*arr Stack)") },
+    { port: 9000, proto: "TCP", name: "Portainer / MinIO / PHP-FPM", desc: t("Container-UI / Object Storage") },
+    { port: 9001, proto: "TCP", name: "MinIO Console / Portainer Agent", desc: t("MinIO Web-Konsole / Agent") },
+    { port: 9090, proto: "TCP", name: "Prometheus / Cockpit", desc: t("Metriken-Server / Linux Cockpit") },
+    { port: 9100, proto: "TCP", name: "Node Exporter", desc: t("Prometheus Host-Metriken") },
+    { port: 9443, proto: "TCP", name: "Portainer HTTPS", desc: t("Portainer Web-UI (HTTPS)") },
+    { port: 9696, proto: "TCP", name: "Prowlarr", desc: t("Indexer-Manager (*arr Stack)") },
+    { port: 11434, proto: "TCP", name: "Ollama", desc: t("Lokale LLM API") },
+    { port: 27017, proto: "TCP", name: "MongoDB", desc: t("NoSQL Dokumenten-Datenbank") },
+    { port: 32400, proto: "TCP", name: "Plex Media Server", desc: t("Plex Web-UI & Streaming") },
+    { port: 41641, proto: "UDP", name: "Tailscale", desc: t("Tailscale Mesh-VPN (WireGuard)") },
+    { port: 51820, proto: "UDP", name: "WireGuard", desc: t("Modernes Kernel-VPN") },
   ];
 
   // ==================== HELPERS ====================
@@ -125,7 +125,7 @@ const KubCalc = (() => {
 
   function fmtDe(n, maxFrac = 2) {
     if (!Number.isFinite(n)) return String(n);
-    return n.toLocaleString("de-DE", {
+    return n.toLocaleString(I18N.locale(), {
       minimumFractionDigits: 0,
       maximumFractionDigits: maxFrac,
     });
@@ -291,14 +291,14 @@ const KubCalc = (() => {
       const pw = generatePassword(len);
       const entropy = Math.round(pw.length * Math.log2(71));
       return {
-        category: "PASSWORT",
+        category: t("PASSWORT"),
         primary: pw,
         copyValue: pw,
-        subtitle: `${pw.length} Zeichen · ~${entropy} Bit Entropie (CSPRNG lokal)`,
+        subtitle: t("{p0} Zeichen · ~{entropy} Bit Entropie (CSPRNG lokal)", { p0: pw.length, entropy }),
         regenerable: true,
         details: [
-          { label: "Länge", value: `${pw.length} Zeichen`, copy: String(pw.length) },
-          { label: "Entropie", value: `~${entropy} Bit`, copy: String(entropy) },
+          { label: t("Länge"), value: t("{p0} Zeichen", { p0: pw.length }), copy: String(pw.length) },
+          { label: t("Entropie"), value: t("~{entropy} Bit", { entropy }), copy: String(entropy) },
         ],
       };
     }
@@ -311,14 +311,14 @@ const KubCalc = (() => {
       const hex = Array.from(b, (v) => v.toString(16).padStart(2, "0")).join("");
       const b64url = bytesToBase64(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       return {
-        category: "SECRET TOKEN",
+        category: t("SECRET TOKEN"),
         primary: hex,
         copyValue: hex,
-        subtitle: `${byteLen} Bytes (${byteLen * 8} Bit) zufälliger Hex-Key`,
+        subtitle: t("{byteLen} Bytes ({p1} Bit) zufälliger Hex-Key", { byteLen, p1: byteLen * 8 }),
         regenerable: true,
         details: [
           { label: "Base64URL", value: b64url, copy: b64url },
-          { label: "Länge", value: `${hex.length} Hex-Zeichen`, copy: String(hex.length) },
+          { label: t("Länge"), value: t("{p0} Hex-Zeichen", { p0: hex.length }), copy: String(hex.length) },
         ],
       };
     }
@@ -328,14 +328,14 @@ const KubCalc = (() => {
       const id = generateUuidV4();
       const compact = id.replace(/-/g, "");
       return {
-        category: "UUID V4",
+        category: t("UUID V4"),
         primary: id,
         copyValue: id,
-        subtitle: "Zufällige RFC-4122 UUID v4 (lokal generiert)",
+        subtitle: t("Zufällige RFC-4122 UUID v4 (lokal generiert)"),
         regenerable: true,
         details: [
-          { label: "Ohne Bindestriche", value: compact, copy: compact },
-          { label: "Großbuchstaben", value: id.toUpperCase(), copy: id.toUpperCase() },
+          { label: t("Ohne Bindestriche"), value: compact, copy: compact },
+          { label: t("Großbuchstaben"), value: id.toUpperCase(), copy: id.toUpperCase() },
         ],
       };
     }
@@ -348,10 +348,10 @@ const KubCalc = (() => {
       const encoded = bytesToBase64(bytes);
       const urlSafe = encoded.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
       return {
-        category: "BASE64 ENCODE",
+        category: t("BASE64 ENCODE"),
         primary: encoded,
         copyValue: encoded,
-        subtitle: `${bytes.length} Bytes UTF-8 → Base64`,
+        subtitle: t("{p0} Bytes UTF-8 → Base64", { p0: bytes.length }),
         details: [{ label: "Base64URL", value: urlSafe, copy: urlSafe }],
       };
     }
@@ -367,16 +367,16 @@ const KubCalc = (() => {
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         const decoded = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
         return {
-          category: "BASE64 DECODE",
+          category: t("BASE64 DECODE"),
           primary: decoded,
           copyValue: decoded,
-          subtitle: `${bytes.length} Bytes dekodiert`,
+          subtitle: t("{p0} Bytes dekodiert", { p0: bytes.length }),
           details: [],
         };
       } catch {
         return {
-          category: "BASE64 DECODE",
-          error: "Ungültige Base64-Zeichenkette",
+          category: t("BASE64 DECODE"),
+          error: t("Ungültige Base64-Zeichenkette"),
         };
       }
     }
@@ -386,7 +386,7 @@ const KubCalc = (() => {
     if (urlMatch) {
       const encoded = encodeURIComponent(urlMatch[1]);
       return {
-        category: "URL ENCODE",
+        category: t("URL ENCODE"),
         primary: encoded,
         copyValue: encoded,
         subtitle: "RFC-3986 Percent-Encoding",
@@ -400,16 +400,16 @@ const KubCalc = (() => {
       try {
         const decoded = decodeURIComponent(unurlMatch[1].replace(/\+/g, "%20"));
         return {
-          category: "URL DECODE",
+          category: t("URL DECODE"),
           primary: decoded,
           copyValue: decoded,
-          subtitle: "Dekodierte URL / Parameter",
+          subtitle: t("Dekodierte URL / Parameter"),
           details: [],
         };
       } catch {
         return {
-          category: "URL DECODE",
-          error: "Ungültige Percent-Codierung",
+          category: t("URL DECODE"),
+          error: t("Ungültige Percent-Codierung"),
         };
       }
     }
@@ -419,13 +419,13 @@ const KubCalc = (() => {
     if (shaMatch) {
       const digest = sha256Hex(shaMatch[1]);
       return {
-        category: "SHA-256",
+        category: t("SHA-256"),
         primary: digest,
         copyValue: digest,
-        subtitle: `256-Bit Digest (${shaMatch[1].length} Zeichen Eingabe)`,
+        subtitle: t("256-Bit Digest ({p0} Zeichen Eingabe)", { p0: shaMatch[1].length }),
         details: [
-          { label: "Kurz (12)", value: digest.slice(0, 12), copy: digest.slice(0, 12) },
-          { label: "Groß", value: digest.toUpperCase(), copy: digest.toUpperCase() },
+          { label: t("Kurz (12)"), value: digest.slice(0, 12), copy: digest.slice(0, 12) },
+          { label: t("Groß"), value: digest.toUpperCase(), copy: digest.toUpperCase() },
         ],
       };
     }
@@ -481,7 +481,7 @@ const KubCalc = (() => {
       const ipInt = parseIpv4(cidrMatch[1]);
       const prefix = parseInt(cidrMatch[2], 10);
       if (ipInt === null || prefix < 0 || prefix > 32) {
-        return { category: "SUBNETZ / CIDR", error: "Ungültige IPv4-Adresse oder Prefix (0–32)" };
+        return { category: t("SUBNETZ / CIDR"), error: t("Ungültige IPv4-Adresse oder Prefix (0–32)") };
       }
 
       const maskInt = prefixToMaskInt(prefix);
@@ -500,17 +500,17 @@ const KubCalc = (() => {
       const netCidr = `${intToIpv4(netInt)}/${prefix}`;
 
       return {
-        category: "SUBNETZ / CIDR",
-        primary: `${netCidr} · ${usable.toLocaleString("de-DE")} Hosts`,
+        category: t("SUBNETZ / CIDR"),
+        primary: t("{netCidr} · {p1} Hosts", { netCidr, p1: usable.toLocaleString(I18N.locale()) }),
         copyValue: rangeStr,
-        subtitle: `Nutzbarer Bereich: ${rangeStr}`,
+        subtitle: t("Nutzbarer Bereich: {rangeStr}", { rangeStr }),
         details: [
-          { label: "Netz", value: netCidr, copy: netCidr },
-          { label: "Maske", value: intToIpv4(maskInt), copy: intToIpv4(maskInt) },
+          { label: t("Netz"), value: netCidr, copy: netCidr },
+          { label: t("Maske"), value: intToIpv4(maskInt), copy: intToIpv4(maskInt) },
           { label: "Range", value: rangeStr, copy: rangeStr },
           { label: "Broadcast", value: intToIpv4(bcastInt), copy: intToIpv4(bcastInt) },
           { label: "Wildcard", value: intToIpv4(wildcardInt), copy: intToIpv4(wildcardInt) },
-          { label: "IPs gesamt", value: total.toLocaleString("de-DE"), copy: String(total) },
+          { label: t("IPs gesamt"), value: total.toLocaleString(I18N.locale()), copy: String(total) },
         ],
       };
     }
@@ -520,19 +520,19 @@ const KubCalc = (() => {
     if (prefixMatch) {
       const prefix = parseInt(prefixMatch[1], 10);
       if (prefix < 0 || prefix > 32) {
-        return { category: "SUBNETZMASKE", error: "Prefix muss zwischen /0 und /32 liegen" };
+        return { category: t("SUBNETZMASKE"), error: t("Prefix muss zwischen /0 und /32 liegen") };
       }
       const mask = intToIpv4(prefixToMaskInt(prefix));
       const wildcard = intToIpv4((~prefixToMaskInt(prefix)) >>> 0);
       const usable = hostCountForPrefix(prefix);
       return {
-        category: "SUBNETZMASKE",
+        category: t("SUBNETZMASKE"),
         primary: mask,
         copyValue: mask,
-        subtitle: `/${prefix} · ${usable.toLocaleString("de-DE")} nutzbare Hosts`,
+        subtitle: t("/{prefix} · {p1} nutzbare Hosts", { prefix, p1: usable.toLocaleString(I18N.locale()) }),
         details: [
           { label: "Wildcard", value: wildcard, copy: wildcard },
-          { label: "Hosts", value: usable.toLocaleString("de-DE"), copy: String(usable) },
+          { label: t("Hosts"), value: usable.toLocaleString(I18N.locale()), copy: String(usable) },
         ],
       };
     }
@@ -546,12 +546,12 @@ const KubCalc = (() => {
           const usable = hostCountForPrefix(prefix);
           const wildcard = intToIpv4((~ipInt) >>> 0);
           return {
-            category: "CIDR-PREFIX",
+            category: t("CIDR-PREFIX"),
             primary: `/${prefix}`,
             copyValue: `/${prefix}`,
-            subtitle: `${expr} · ${usable.toLocaleString("de-DE")} nutzbare Hosts`,
+            subtitle: t("{expr} · {p1} nutzbare Hosts", { expr, p1: usable.toLocaleString(I18N.locale()) }),
             details: [
-              { label: "Hosts", value: usable.toLocaleString("de-DE"), copy: String(usable) },
+              { label: t("Hosts"), value: usable.toLocaleString(I18N.locale()), copy: String(usable) },
               { label: "Wildcard", value: wildcard, copy: wildcard },
             ],
           };
@@ -574,15 +574,15 @@ const KubCalc = (() => {
             subtitle: exact.desc,
             details: [
               { label: "Port", value: String(exact.port), copy: String(exact.port) },
-              { label: "Protokoll", value: exact.proto, copy: exact.proto },
+              { label: t("Protokoll"), value: exact.proto, copy: exact.proto },
             ],
           };
         }
         return {
           category: `PORT ${pNum}`,
-          primary: pNum <= 1023 ? "Well-Known Port (nicht in Liste)" : pNum <= 49151 ? "Registered Port" : "Dynamic / Ephemeral Port",
+          primary: pNum <= 1023 ? t("Well-Known Port (nicht in Liste)") : pNum <= 49151 ? t("Registered Port") : t("Dynamic / Ephemeral Port"),
           copyValue: String(pNum),
-          subtitle: "Kein bekannter Standard-Dienst in der lokalen Port-Tabelle",
+          subtitle: t("Kein bekannter Standard-Dienst in der lokalen Port-Tabelle"),
           details: [],
         };
       }
@@ -595,14 +595,14 @@ const KubCalc = (() => {
 
       if (matches.length === 0) {
         return {
-          category: "PORT-LOOKUP",
-          error: `Kein Dienst zu „${portMatch[1].trim()}“ gefunden`,
+          category: t("PORT-LOOKUP"),
+          error: t("Kein Dienst zu „{p0}“ gefunden", { p0: portMatch[1].trim() }),
         };
       }
 
       const first = matches[0];
       return {
-        category: "PORT-LOOKUP",
+        category: t("PORT-LOOKUP"),
         primary: `${first.port} (${first.proto}) · ${first.name}`,
         copyValue: String(first.port),
         subtitle: first.desc,
@@ -687,7 +687,7 @@ const KubCalc = (() => {
     const hslStr = `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`;
     const primary = primaryMode === "hex" ? hex : rgbStr;
     return {
-      category: "FARBE",
+      category: t("FARBE"),
       primary,
       copyValue: primary,
       swatch: hex,
@@ -719,14 +719,14 @@ const KubCalc = (() => {
       if (special & 2) specialLabels.push("SGID");
       if (special & 1) specialLabels.push("Sticky");
       return {
-        category: "LINUX CHMOD",
+        category: t("LINUX CHMOD"),
         primary: sym,
         copyValue: sym,
-        subtitle: `Owner: ${u.join("")} · Group: ${g.join("")} · Other: ${o.join("")}${specialLabels.length ? ` · ${specialLabels.join("+")}` : ""}`,
+        subtitle: t("Owner: {p0} · Group: {p1} · Other: {p2}{p3}", { p0: u.join(""), p1: g.join(""), p2: o.join(""), p3: specialLabels.length ? ` · ${specialLabels.join("+")}` : "" }),
         details: [
-          { label: "Oktal", value: raw, copy: raw },
-          { label: "Befehl", value: `chmod ${raw}`, copy: `chmod ${raw}` },
-          { label: "Owner", value: u.join(""), copy: u.join("") },
+          { label: t("Oktal"), value: raw, copy: raw },
+          { label: t("Befehl"), value: `chmod ${raw}`, copy: `chmod ${raw}` },
+          { label: t("Owner"), value: u.join(""), copy: u.join("") },
           { label: "Group", value: g.join(""), copy: g.join("") },
           { label: "Other", value: o.join(""), copy: o.join("") },
         ],
@@ -751,13 +751,13 @@ const KubCalc = (() => {
       });
       const oct = (special ? String(special) : "") + octDigits.join("");
       return {
-        category: "LINUX CHMOD",
+        category: t("LINUX CHMOD"),
         primary: oct,
         copyValue: oct,
-        subtitle: `Symbolisch: ${groups.join("")}`,
+        subtitle: t("Symbolisch: {p0}", { p0: groups.join("") }),
         details: [
-          { label: "Befehl", value: `chmod ${oct}`, copy: `chmod ${oct}` },
-          { label: "Owner", value: `${groups[0]} (${octDigits[0]})`, copy: String(octDigits[0]) },
+          { label: t("Befehl"), value: `chmod ${oct}`, copy: `chmod ${oct}` },
+          { label: t("Owner"), value: `${groups[0]} (${octDigits[0]})`, copy: String(octDigits[0]) },
           { label: "Group", value: `${groups[1]} (${octDigits[1]})`, copy: String(octDigits[1]) },
           { label: "Other", value: `${groups[2]} (${octDigits[2]})`, copy: String(octDigits[2]) },
         ],
@@ -778,7 +778,7 @@ const KubCalc = (() => {
       else n = parseInt(body, 10);
       n *= sign;
       if (!Number.isSafeInteger(n)) {
-        return { category: "ZAHLENBASIS", error: "Zahl außerhalb des sicheren Ganzzahl-Bereichs" };
+        return { category: t("ZAHLENBASIS"), error: t("Zahl außerhalb des sicheren Ganzzahl-Bereichs") };
       }
       const abs = Math.abs(n);
       const pfx = n < 0 ? "-" : "";
@@ -789,15 +789,15 @@ const KubCalc = (() => {
       const primary =
         target === "hex" ? hexStr : target === "bin" ? binStr : target === "oct" ? octStr : decStr;
       return {
-        category: `BASIS → ${target.toUpperCase()}`,
+        category: t("BASIS → {target}", { target: target.toUpperCase() }),
         primary,
         copyValue: primary,
         subtitle: `Dec ${decStr} · Hex ${hexStr} · Bin ${binStr}`,
         details: [
-          { label: "Dezimal", value: decStr, copy: decStr },
+          { label: t("Dezimal"), value: decStr, copy: decStr },
           { label: "Hex", value: hexStr, copy: hexStr },
-          { label: "Binär", value: binStr, copy: binStr },
-          { label: "Oktal", value: octStr, copy: octStr },
+          { label: t("Binär"), value: binStr, copy: binStr },
+          { label: t("Oktal"), value: octStr, copy: octStr },
         ],
       };
     }
@@ -817,14 +817,14 @@ const KubCalc = (() => {
         const binStr = `0b${n.toString(2)}`;
         const octStr = `0o${n.toString(8)}`;
         return {
-          category: "ZAHLENBASIS",
+          category: t("ZAHLENBASIS"),
           primary: decStr,
           copyValue: decStr,
-          subtitle: `${hexStr} = ${decStr} (dezimal)`,
+          subtitle: t("{hexStr} = {decStr} (dezimal)", { hexStr, decStr }),
           details: [
             { label: "Hex", value: hexStr, copy: hexStr },
-            { label: "Binär", value: binStr, copy: binStr },
-            { label: "Oktal", value: octStr, copy: octStr },
+            { label: t("Binär"), value: binStr, copy: binStr },
+            { label: t("Oktal"), value: octStr, copy: octStr },
           ],
         };
       }
@@ -963,17 +963,17 @@ const KubCalc = (() => {
       const kwhYear = (watts * 24 * 365) / 1000;
       const costYear = kwhYear * pricePerKwh;
       const costMonth = costYear / 12;
-      const primary = `${fmtDe(costYear, 2)} €/Jahr`;
+      const primary = t("{p0} €/Jahr", { p0: fmtDe(costYear, 2) });
       return {
-        category: "STROMKOSTEN (24/7)",
+        category: t("STROMKOSTEN (24/7)"),
         primary,
-        copyValue: `${fmtNum(costYear, 2)} EUR/Jahr`,
-        subtitle: `${fmtDe(watts, 1)} W bei ${fmtDe(pricePerKwh, 2)} €/kWh → ${fmtDe(costMonth, 2)} €/Monat`,
+        copyValue: t("{p0} EUR/Jahr", { p0: fmtNum(costYear, 2) }),
+        subtitle: t("{p0} W bei {p1} €/kWh → {p2} €/Monat", { p0: fmtDe(watts, 1), p1: fmtDe(pricePerKwh, 2), p2: fmtDe(costMonth, 2) }),
         details: [
-          { label: "Monat", value: `${fmtDe(costMonth, 2)} €`, copy: fmtNum(costMonth, 2) },
-          { label: "Jahr", value: `${fmtDe(costYear, 2)} €`, copy: fmtNum(costYear, 2) },
-          { label: "kWh/Jahr", value: `${fmtDe(kwhYear, 1)} kWh`, copy: fmtNum(kwhYear, 1) },
-          { label: "kWh/Tag", value: `${fmtDe(kwhDay, 2)} kWh`, copy: fmtNum(kwhDay, 2) },
+          { label: t("Monat"), value: `${fmtDe(costMonth, 2)} €`, copy: fmtNum(costMonth, 2) },
+          { label: t("Jahr"), value: `${fmtDe(costYear, 2)} €`, copy: fmtNum(costYear, 2) },
+          { label: t("kWh/Jahr"), value: `${fmtDe(kwhYear, 1)} kWh`, copy: fmtNum(kwhYear, 1) },
+          { label: t("kWh/Tag"), value: `${fmtDe(kwhDay, 2)} kWh`, copy: fmtNum(kwhDay, 2) },
         ],
       };
     }
@@ -995,14 +995,14 @@ const KubCalc = (() => {
         const mibPerSec = speedBps / (8 * 1024 ** 2);
         const dur = formatDuration(seconds);
         return {
-          category: "TRANSFERZEIT",
+          category: t("TRANSFERZEIT"),
           primary: dur,
           copyValue: dur,
-          subtitle: `${xferMatch[1]} ${xferMatch[2]} bei ${xferMatch[3]} ${xferMatch[4]} (~${fmtDe(mbPerSec, 2)} MB/s)`,
+          subtitle: t("{p0} {p1} bei {p2} {p3} (~{p4} MB/s)", { p0: xferMatch[1], p1: xferMatch[2], p2: xferMatch[3], p3: xferMatch[4], p4: fmtDe(mbPerSec, 2) }),
           details: [
             { label: "MB/s", value: `${fmtDe(mbPerSec, 2)} MB/s`, copy: fmtNum(mbPerSec, 2) },
             { label: "MiB/s", value: `${fmtDe(mibPerSec, 2)} MiB/s`, copy: fmtNum(mibPerSec, 2) },
-            { label: "Sekunden", value: `${fmtDe(seconds, 1)} s`, copy: fmtNum(seconds, 1) },
+            { label: t("Sekunden"), value: `${fmtDe(seconds, 1)} s`, copy: fmtNum(seconds, 1) },
           ],
         };
       }
@@ -1037,7 +1037,7 @@ const KubCalc = (() => {
         }
         const primary = `${fmtDe(out, 2)} ${sym}`;
         return {
-          category: "TEMPERATUR",
+          category: t("TEMPERATUR"),
           primary,
           copyValue: fmtNum(out, 2),
           subtitle: `${fmtDe(val, 2)} °${fKey.toUpperCase()} → ${primary}`,
@@ -1055,14 +1055,14 @@ const KubCalc = (() => {
         const out = bytes / STORAGE_BYTES[to];
         const primary = `${fmtDe(out, 4)} ${rawTo}`;
         return {
-          category: "SPEICHER",
+          category: t("SPEICHER"),
           primary,
           copyValue: `${fmtNum(out, 4)} ${rawTo}`,
-          subtitle: `${convMatch[1]} ${rawFrom} = ${fmtDe(bytes, 0)} Bytes`,
+          subtitle: t("{p0} {rawFrom} = {p2} Bytes", { p0: convMatch[1], rawFrom, p2: fmtDe(bytes, 0) }),
           details: [
             { label: "GiB", value: `${fmtDe(bytes / 1024 ** 3, 3)} GiB`, copy: fmtNum(bytes / 1024 ** 3, 3) },
             { label: "GB", value: `${fmtDe(bytes / 1e9, 3)} GB`, copy: fmtNum(bytes / 1e9, 3) },
-            { label: "Bytes", value: Math.round(bytes).toLocaleString("de-DE"), copy: String(Math.round(bytes)) },
+            { label: t("Bytes"), value: Math.round(bytes).toLocaleString(I18N.locale()), copy: String(Math.round(bytes)) },
           ],
         };
       }
@@ -1073,7 +1073,7 @@ const KubCalc = (() => {
         const out = bps / RATE_BITS_PER_SEC[to];
         const primary = `${fmtDe(out, 4)} ${rawTo}`;
         return {
-          category: "BANDBREITE",
+          category: t("BANDBREITE"),
           primary,
           copyValue: `${fmtNum(out, 4)} ${rawTo}`,
           subtitle: `${convMatch[1]} ${rawFrom} → ${primary}`,
@@ -1091,13 +1091,13 @@ const KubCalc = (() => {
         const out = secs / TIME_SECONDS[to];
         const primary = `${fmtDe(out, 4)} ${rawTo}`;
         return {
-          category: "ZEIT",
+          category: t("ZEIT"),
           primary,
           copyValue: `${fmtNum(out, 4)} ${rawTo}`,
           subtitle: `${convMatch[1]} ${rawFrom} = ${formatDuration(secs)}`,
           details: [
-            { label: "Lesbar", value: formatDuration(secs), copy: formatDuration(secs) },
-            { label: "Sekunden", value: fmtDe(secs, 2), copy: fmtNum(secs, 2) },
+            { label: t("Lesbar"), value: formatDuration(secs), copy: formatDuration(secs) },
+            { label: t("Sekunden"), value: fmtDe(secs, 2), copy: fmtNum(secs, 2) },
           ],
         };
       }
@@ -1153,42 +1153,42 @@ const KubCalc = (() => {
 
   function describeCron(minF, hourF, domF, monF, dowF) {
     if (minF === "*" && hourF === "*" && domF === "*" && monF === "*" && dowF === "*") {
-      return "Jede Minute";
+      return t("Jede Minute");
     }
     const minStep = minF.match(/^\*\/(\d+)$/);
     if (minStep && hourF === "*" && domF === "*" && monF === "*" && dowF === "*") {
-      return `Alle ${minStep[1]} Minuten`;
+      return t("Alle {p0} Minuten", { p0: minStep[1] });
     }
     const hourStep = hourF.match(/^\*\/(\d+)$/);
     if (minF === "0" && hourStep && domF === "*" && monF === "*" && dowF === "*") {
-      return `Alle ${hourStep[1]} Stunden (zur vollen Stunde)`;
+      return t("Alle {p0} Stunden (zur vollen Stunde)", { p0: hourStep[1] });
     }
     if (/^\d+$/.test(minF) && hourF === "*" && domF === "*" && monF === "*" && dowF === "*") {
-      return `Jede Stunde um :${pad2(minF)}`;
+      return t("Jede Stunde um :{p0}", { p0: pad2(minF) });
     }
     if (/^\d+$/.test(minF) && /^\d+$/.test(hourF)) {
       const timeStr = `${pad2(hourF)}:${pad2(minF)}`;
       if (domF === "*" && monF === "*" && dowF === "*") {
-        return `Jeden Tag um ${timeStr}`;
+        return t("Jeden Tag um {timeStr}", { timeStr });
       }
       if (domF === "*" && monF === "*" && /^\d$/.test(dowF)) {
         const dowIdx = parseInt(dowF, 10) % 7;
-        return `Jeden ${DOW_NAMES[dowIdx]} um ${timeStr}`;
+        return t("Jeden {p0} um {timeStr}", { p0: t(DOW_NAMES[dowIdx]), timeStr });
       }
       if (domF === "*" && monF === "*" && (dowF === "1-5" || dowF === "1,2,3,4,5")) {
-        return `Montag bis Freitag um ${timeStr}`;
+        return t("Montag bis Freitag um {timeStr}", { timeStr });
       }
       if (domF === "*" && monF === "*" && (dowF === "0,6" || dowF === "6,0" || dowF === "6-7")) {
-        return `Am Wochenende um ${timeStr}`;
+        return t("Am Wochenende um {timeStr}", { timeStr });
       }
       if (/^\d+$/.test(domF) && monF === "*" && dowF === "*") {
-        return `Am ${domF}. jeden Monats um ${timeStr}`;
+        return t("Am {domF}. jeden Monats um {timeStr}", { domF, timeStr });
       }
       if (/^\d+$/.test(domF) && /^\d+$/.test(monF) && dowF === "*") {
-        return `Jährlich am ${domF}.${monF}. um ${timeStr}`;
+        return t("Jährlich am {domF}.{monF}. um {timeStr}", { domF, monF, timeStr });
       }
     }
-    return `Min ${minF} · Std ${hourF} · Tag ${domF} · Mon ${monF} · Wochentag ${dowF}`;
+    return t("Min {minF} · Std {hourF} · Tag {domF} · Mon {monF} · Wochentag {dowF}", { minF, hourF, domF, monF, dowF });
   }
 
   function nextCronRuns(minSet, hourSet, domSet, monSet, dowSet, domWild, dowWild, count = 3) {
@@ -1248,11 +1248,11 @@ const KubCalc = (() => {
     const future = msDiff > 0;
     const sec = Math.round(abs / 1000);
     let label;
-    if (sec < 60) label = `${sec} Sek.`;
-    else if (sec < 3600) label = `${Math.round(sec / 60)} Min.`;
-    else if (sec < 86400) label = `${Math.round(sec / 3600)} Std.`;
-    else label = `${Math.round(sec / 86400)} Tagen`;
-    return future ? `in ${label}` : `vor ${label}`;
+    if (sec < 60) label = t("{sec} Sek.", { sec });
+    else if (sec < 3600) label = t("{p0} Min.", { p0: Math.round(sec / 60) });
+    else if (sec < 86400) label = t("{p0} Std.", { p0: Math.round(sec / 3600) });
+    else label = t("{p0} Tagen", { p0: Math.round(sec / 86400) });
+    return future ? t("in {label}", { label }) : t("vor {label}", { label });
   }
 
   function tryTimeAndCron(expr) {
@@ -1261,20 +1261,20 @@ const KubCalc = (() => {
       const d = new Date();
       const sec = Math.floor(d.getTime() / 1000);
       const iso = d.toISOString();
-      const local = d.toLocaleString("de-DE", {
+      const local = d.toLocaleString(I18N.locale(), {
         dateStyle: "medium",
         timeStyle: "medium",
       });
       return {
-        category: "UNIX-ZEIT",
+        category: t("UNIX-ZEIT"),
         primary: String(sec),
         copyValue: String(sec),
         subtitle: `${local} · ${iso}`,
         regenerable: true,
         details: [
           { label: "ISO-8601", value: iso, copy: iso },
-          { label: "Lokal", value: local, copy: local },
-          { label: "Millisekunden", value: String(d.getTime()), copy: String(d.getTime()) },
+          { label: t("Lokal"), value: local, copy: local },
+          { label: t("Millisekunden"), value: String(d.getTime()), copy: String(d.getTime()) },
         ],
       };
     }
@@ -1287,20 +1287,20 @@ const KubCalc = (() => {
       const ms = isMs ? Number(raw) : Number(raw) * 1000;
       const d = new Date(ms);
       if (Number.isNaN(d.getTime())) {
-        return { category: "UNIX-ZEIT", error: "Ungültiger Zeitstempel" };
+        return { category: t("UNIX-ZEIT"), error: t("Ungültiger Zeitstempel") };
       }
-      const local = d.toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "medium" });
+      const local = d.toLocaleString(I18N.locale(), { dateStyle: "medium", timeStyle: "medium" });
       const iso = d.toISOString();
       const rel = formatRelativeTime(d.getTime() - Date.now());
       return {
-        category: "UNIX-ZEIT",
+        category: t("UNIX-ZEIT"),
         primary: local,
         copyValue: iso,
-        subtitle: `${rel} · ${isMs ? "Millisekunden" : "Sekunden"}`,
+        subtitle: `${rel} · ${isMs ? t("Millisekunden") : t("Sekunden")}`,
         details: [
           { label: "ISO / UTC", value: iso, copy: iso },
-          { label: "Lokal", value: local, copy: local },
-          { label: "Relativ", value: rel, copy: rel },
+          { label: t("Lokal"), value: local, copy: local },
+          { label: t("Relativ"), value: rel, copy: rel },
         ],
       };
     }
@@ -1314,8 +1314,8 @@ const KubCalc = (() => {
       const fields = raw.split(/\s+/);
       if (fields.length !== 5) {
         return {
-          category: "CRON",
-          error: "Bitte 5 Cron-Felder angeben (Min Std Tag Mon Wochentag), z. B. */15 * * * *",
+          category: t("CRON"),
+          error: t("Bitte 5 Cron-Felder angeben (Min Std Tag Mon Wochentag), z. B. */15 * * * *"),
         };
       }
       const [minF, hourF, domF, monF, dowF] = fields;
@@ -1325,7 +1325,7 @@ const KubCalc = (() => {
       const monSet = parseCronField(monF, 1, 12);
       const dowSet = parseCronField(dowF, 0, 6, true);
       if (!minSet || !hourSet || !domSet || !monSet || !dowSet) {
-        return { category: "CRON", error: "Ungültige Cron-Syntax" };
+        return { category: t("CRON"), error: t("Ungültige Cron-Syntax") };
       }
 
       const desc = describeCron(minF, hourF, domF, monF, dowF);
@@ -1340,7 +1340,7 @@ const KubCalc = (() => {
         3
       );
       const fmtRun = (dt) =>
-        dt.toLocaleString("de-DE", {
+        dt.toLocaleString(I18N.locale(), {
           weekday: "short",
           day: "2-digit",
           month: "2-digit",
@@ -1349,12 +1349,12 @@ const KubCalc = (() => {
         });
 
       return {
-        category: "CRON",
+        category: t("CRON"),
         primary: desc,
         copyValue: raw,
-        subtitle: runs.length ? `Nächster Lauf: ${fmtRun(runs[0])}` : "Keine Ausführung in den nächsten 2 Jahren",
+        subtitle: runs.length ? t("Nächster Lauf: {p0}", { p0: fmtRun(runs[0]) }) : t("Keine Ausführung in den nächsten 2 Jahren"),
         details: runs.map((dt, idx) => ({
-          label: `Lauf #${idx + 1}`,
+          label: t("Lauf #{p0}", { p0: idx + 1 }),
           value: fmtRun(dt),
           copy: dt.toISOString(),
         })),
@@ -1484,7 +1484,7 @@ const KubCalc = (() => {
 
     function parsePrimary() {
       const tok = peek();
-      if (!tok) throw new Error("Unerwartetes Ende");
+      if (!tok) throw new Error(t("Unerwartetes Ende"));
 
       if (tok.type === "num") {
         consume();
@@ -1496,8 +1496,8 @@ const KubCalc = (() => {
         if (tok.value === "pi") return Math.PI;
         if (tok.value === "e") return Math.E;
         const fn = MATH_FUNCS[tok.value];
-        if (!fn) throw new Error(`Unbekannte Funktion: ${tok.value}`);
-        if (!peek() || peek().type !== "(") throw new Error("Klammer erwartet");
+        if (!fn) throw new Error(t("Unbekannte Funktion: {p0}", { p0: tok.value }));
+        if (!peek() || peek().type !== "(") throw new Error(t("Klammer erwartet"));
         consume();
         const args = [];
         if (peek() && peek().type !== ")") {
@@ -1507,7 +1507,7 @@ const KubCalc = (() => {
             args.push(parseExpr());
           }
         }
-        if (!peek() || peek().type !== ")") throw new Error("Schließende Klammer fehlt");
+        if (!peek() || peek().type !== ")") throw new Error(t("Schließende Klammer fehlt"));
         consume();
         return fn(...args);
       }
@@ -1515,12 +1515,12 @@ const KubCalc = (() => {
       if (tok.type === "(") {
         consume();
         const val = parseExpr();
-        if (!peek() || peek().type !== ")") throw new Error("Schließende Klammer fehlt");
+        if (!peek() || peek().type !== ")") throw new Error(t("Schließende Klammer fehlt"));
         consume();
         return val;
       }
 
-      throw new Error("Ungültiger Ausdruck");
+      throw new Error(t("Ungültiger Ausdruck"));
     }
 
     try {
@@ -1542,10 +1542,10 @@ const KubCalc = (() => {
       const plus = base + val;
       const minus = base - val;
       return {
-        category: "PROZENT",
+        category: t("PROZENT"),
         primary: fmtDe(val, 4),
         copyValue: fmtNum(val, 4),
-        subtitle: `${fmtDe(pct, 2)}% von ${fmtDe(base, 2)}`,
+        subtitle: t("{p0}% von {p1}", { p0: fmtDe(pct, 2), p1: fmtDe(base, 2) }),
         details: [
           { label: `+${fmtDe(pct, 2)}%`, value: fmtDe(plus, 2), copy: fmtNum(plus, 2) },
           { label: `−${fmtDe(pct, 2)}%`, value: fmtDe(minus, 2), copy: fmtNum(minus, 2) },
@@ -1562,12 +1562,12 @@ const KubCalc = (() => {
       const delta = (base * pct) / 100;
       const result = op === "+" ? base + delta : base - delta;
       return {
-        category: "PROZENT",
+        category: t("PROZENT"),
         primary: fmtDe(result, 4),
         copyValue: fmtNum(result, 4),
         subtitle: `${fmtDe(base, 2)} ${op} ${fmtDe(pct, 2)}% (${op}${fmtDe(delta, 2)})`,
         details: [
-          { label: "Differenz", value: `${op}${fmtDe(delta, 2)}`, copy: fmtNum(delta, 2) },
+          { label: t("Differenz"), value: `${op}${fmtDe(delta, 2)}`, copy: fmtNum(delta, 2) },
         ],
       };
     }
@@ -1577,7 +1577,7 @@ const KubCalc = (() => {
     if (val !== null) {
       const cleanStr = fmtNum(val, 8);
       const displayStr = Number.isInteger(val) && Math.abs(val) < 1e15
-        ? val.toLocaleString("de-DE")
+        ? val.toLocaleString(I18N.locale())
         : fmtDe(val, 6);
       const details = [];
       if (Number.isInteger(val) && val >= 0 && val <= 0xffffffff) {
@@ -1588,14 +1588,14 @@ const KubCalc = (() => {
         });
         if (val <= 65535) {
           details.push({
-            label: "Binär",
+            label: t("Binär"),
             value: `0b${val.toString(2)}`,
             copy: `0b${val.toString(2)}`,
           });
         }
       }
       return {
-        category: "RECHNER",
+        category: t("RECHNER"),
         primary: displayStr,
         copyValue: cleanStr,
         subtitle: `${expr} = ${cleanStr}`,
@@ -1615,7 +1615,7 @@ const KubCalc = (() => {
     if (!expr) {
       return {
         mode: "help",
-        category: "DEV-UTILITIES",
+        category: t("DEV-UTILITIES"),
         items: HELP_ITEMS,
       };
     }
@@ -1634,8 +1634,8 @@ const KubCalc = (() => {
 
     return {
       mode: "hint",
-      category: "RECHNER",
-      message: "Ausdruck weiter eintippen… (z. B. 1024*48, 192.168.10.0/24, 64 GiB in GB, chmod 755, pw 24)",
+      category: t("RECHNER"),
+      message: t("Ausdruck weiter eintippen… (z. B. 1024*48, 192.168.10.0/24, 64 GiB in GB, chmod 755, pw 24)"),
     };
   }
 

@@ -14,7 +14,8 @@ const API = (() => {
     const data = contentType.includes("application/json") ? await res.json() : null;
 
     if (!res.ok) {
-      const msg = (data && data.error) || `HTTP-Fehler ${res.status}`;
+      const raw = (data && data.error) || t("HTTP-Fehler {status}", { status: res.status });
+      const msg = typeof I18N !== "undefined" ? I18N.tServer(raw) : raw;
       const err = new Error(msg);
       err.status = res.status;
       throw err;
@@ -24,6 +25,9 @@ const API = (() => {
 
   return {
     getDashboard: () => request("/api/dashboard"),
+    getWidgets: (refresh = false) => request(`/api/widgets${refresh ? "?refresh=true" : ""}`),
+    listFreshRssFeeds: (payload = {}) =>
+      request("/api/widgets/freshrss/feeds", { method: "POST", body: JSON.stringify(payload) }),
     getAuthStatus: () => request("/api/auth/status"),
     login: (password) =>
       request("/api/auth/login", { method: "POST", body: JSON.stringify({ password }) }),
@@ -33,8 +37,21 @@ const API = (() => {
     updateSettings: (payload) =>
       request("/api/settings", { method: "PUT", body: JSON.stringify(payload) }),
     exportData: () => request("/api/export"),
+    bookmarksExportUrl: () => "/api/export/bookmarks",
+    qrUrl: (data) => `/api/qr?data=${encodeURIComponent(data)}`,
     importData: (payload) =>
       request("/api/import", { method: "POST", body: JSON.stringify(payload) }),
+    listWorkspaces: () => request("/api/workspaces"),
+    createWorkspace: (payload) =>
+      request("/api/workspaces", { method: "POST", body: JSON.stringify(payload) }),
+    updateWorkspace: (id, payload) =>
+      request(`/api/workspaces/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+    deleteWorkspace: (id) => request(`/api/workspaces/${id}`, { method: "DELETE" }),
+    reorderWorkspaces: (ids) =>
+      request("/api/workspaces/reorder", { method: "PUT", body: JSON.stringify({ ids }) }),
+    getScratchpad: () => request("/api/scratchpad"),
+    saveScratchpad: (content) =>
+      request("/api/scratchpad", { method: "PUT", body: JSON.stringify({ content }) }),
     createCategory: (payload) =>
       request("/api/categories", { method: "POST", body: JSON.stringify(payload) }),
     updateCategory: (id, payload) =>

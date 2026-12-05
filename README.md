@@ -13,6 +13,11 @@ Eine schlanke, vollständig anpassbare Homelab-Startseite in **Rust** (Axum + SQ
 - **Suchleiste**: Live-Filterung deiner Homelab-Links (`/` oder `Strg+K`) mit direkter Websuche (DuckDuckGo, Google, Startpage, Brave, Kagi oder eigene Such-URL).
 - **Design-Anpassung**: Titel, Untertitel, Dark/Light/System-Theme, Akzentfarbe, Kachelgröße, Spaltenanzahl, Farbverläufe oder eigenes Hintergrundbild mit Unschärfe & Abdunklung, optionale Uhrzeit.
 - **Passwortschutz & Backup**: Optionaler Passwortschutz (Argon2 + HttpOnly-Session-Cookie) für die Einstellungsseite sowie JSON-Export/Import.
+- **Bearbeitungsmodus im Dashboard** (Taste `e`, Stift-Icon oder `!edit`): Kacheln per Drag-and-Drop verschieben (auch zwischen Kategorien), Links und Kategorien umbenennen, anlegen und löschen – ohne Umweg über die Einstellungen.
+- **Kachel-Kontextmenü** (Rechtsklick bzw. Long-Press): Öffnen, in neuem Tab öffnen, URL kopieren, **QR-Code anzeigen** (zum schnellen Öffnen auf dem Handy), bearbeiten und löschen. Shift+Rechtsklick öffnet weiterhin das Browser-Menü.
+- **Eigenes CSS**: Zusätzliche Styles für die Startseite (max. 64 KB). Bei Problemen hilft `/?nocss`.
+- **Export als Browser-Lesezeichen**: Alle Links als HTML-Lesezeichendatei (Netscape-Format) exportieren – als Notfall-Zugang, falls KubStart nicht erreichbar ist.
+- **Sprache Deutsch/Englisch**: Umschaltbar unter *Design → Allgemein* (Standard: Browser-Sprache).
 - **SQLite-Speicherung**: Alle Daten liegen lokal in `data/kubstart.db`, hochgeladene Icons und Hintergründe in `data/uploads/`.
 
 ## Starten

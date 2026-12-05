@@ -163,7 +163,7 @@ pub fn detect_icon_extension(bytes: &[u8], content_type: &str, hint_name: &str) 
 
 /// Extrahiert Icon-hrefs aus HTML `<link ...>`-Tags und priorisiert hochauflösende Icons.
 fn extract_icon_links(html: &str) -> Vec<String> {
-    let lower = html.to_lowercase();
+    let lower = html.to_ascii_lowercase();
     let mut scored: Vec<(u8, String)> = Vec::new();
     let mut pos = 0;
 
@@ -209,7 +209,7 @@ fn extract_icon_links(html: &str) -> Vec<String> {
 }
 
 fn extract_attr(tag: &str, name: &str) -> Option<String> {
-    let lower = tag.to_lowercase();
+    let lower = tag.to_ascii_lowercase();
     let needle = format!("{name}=");
     let mut search_from = 0;
 
@@ -241,4 +241,17 @@ fn extract_attr(tag: &str, name: &str) -> Option<String> {
         break;
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extract_icon_links_handles_multibyte_unicode_without_panic() {
+        // 'İ' (U+0130, 2 Bytes) ändert bei to_lowercase() die Byte-Länge auf 3 Bytes
+        let html = "<html><head><title>İstanbul Kelvin</title><LINK REL=\"icon\" HREF=\"/assets/logo.svg\"></head></html>";
+        let links = extract_icon_links(html);
+        assert_eq!(links, vec!["/assets/logo.svg"]);
+    }
 }

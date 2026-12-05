@@ -42,22 +42,36 @@ pub fn generate_session_token() -> String {
     hex::encode(bytes)
 }
 
-pub fn build_session_cookie(token: String) -> Cookie<'static> {
-    Cookie::build((SESSION_COOKIE_NAME, token))
+pub fn build_session_cookie(token: String, secure: bool) -> Cookie<'static> {
+    let mut builder = Cookie::build((SESSION_COOKIE_NAME, token))
         .path("/")
         .http_only(true)
         .same_site(SameSite::Lax)
-        .max_age(time::Duration::seconds(SESSION_TTL_SECONDS))
-        .build()
+        .max_age(time::Duration::seconds(SESSION_TTL_SECONDS));
+    if secure {
+        builder = builder.secure(true);
+    }
+    builder.build()
 }
 
-pub fn build_logout_cookie() -> Cookie<'static> {
-    Cookie::build((SESSION_COOKIE_NAME, String::new()))
+pub fn build_logout_cookie(secure: bool) -> Cookie<'static> {
+    let mut builder = Cookie::build((SESSION_COOKIE_NAME, String::new()))
         .path("/")
         .http_only(true)
         .same_site(SameSite::Lax)
-        .max_age(time::Duration::ZERO)
-        .build()
+        .max_age(time::Duration::ZERO);
+    if secure {
+        builder = builder.secure(true);
+    }
+    builder.build()
+}
+
+pub fn is_https_request(headers: &axum::http::HeaderMap) -> bool {
+    headers
+        .get("x-forwarded-proto")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.split(',').next().unwrap_or("").trim().eq_ignore_ascii_case("https"))
+        .unwrap_or(false)
 }
 
 pub fn is_request_authenticated(state: &AppState, jar: &CookieJar) -> AppResult<bool> {

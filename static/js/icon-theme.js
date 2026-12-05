@@ -294,7 +294,7 @@ const IconThemeConverter = (() => {
     const doc = parser.parseFromString(svgText, "image/svg+xml");
     const svg = doc.documentElement;
     if (!svg || svg.tagName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) {
-      throw new Error("SVG konnte nicht gelesen werden");
+      throw new Error(t("SVG konnte nicht gelesen werden"));
     }
 
     const counts = new Map();
@@ -381,7 +381,7 @@ const IconThemeConverter = (() => {
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error("Bild konnte für die Konvertierung nicht geladen werden (ggf. CORS-Sperre bei externer URL)."));
+      img.onerror = () => reject(new Error(t("Bild konnte für die Konvertierung nicht geladen werden (ggf. CORS-Sperre bei externer URL).")));
       img.src = src;
     });
   }
@@ -406,7 +406,7 @@ const IconThemeConverter = (() => {
       imageData = ctx.getImageData(0, 0, w, h);
     } catch {
       throw new Error(
-        "Externe Bild-URL erlaubt keinen direkten Pixel-Zugriff (CORS). Bitte lade das Icon zuerst lokal hoch oder nutze selfh.st mit „Lokal speichern“."
+        t("Externe Bild-URL erlaubt keinen direkten Pixel-Zugriff (CORS). Bitte lade das Icon zuerst lokal hoch oder nutze selfh.st mit „Lokal speichern“.")
       );
     }
 
@@ -504,7 +504,7 @@ const IconThemeConverter = (() => {
     return new Promise((resolve, reject) => {
       canvas.toBlob((blob) => {
         if (blob) resolve(blob);
-        else reject(new Error("Konvertiertes Bild konnte nicht erzeugt werden"));
+        else reject(new Error(t("Konvertiertes Bild konnte nicht erzeugt werden")));
       }, "image/png");
     });
   }
@@ -521,11 +521,11 @@ const IconThemeConverter = (() => {
         resp = await fetch(src);
       } catch {
         throw new Error(
-          "Externe SVG-URL konnte nicht gelesen werden (CORS). Bitte lade das Icon lokal hoch oder nutze selfh.st mit „Lokal speichern“."
+          t("Externe SVG-URL konnte nicht gelesen werden (CORS). Bitte lade das Icon lokal hoch oder nutze selfh.st mit „Lokal speichern“.")
         );
       }
       if (!resp.ok) {
-        throw new Error(`Icon konnte nicht geladen werden (HTTP ${resp.status})`);
+        throw new Error(t("Icon konnte nicht geladen werden (HTTP {status})", { status: resp.status }));
       }
       const text = await resp.text();
       if (text.toLowerCase().includes("<svg")) {

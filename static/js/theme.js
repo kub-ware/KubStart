@@ -64,6 +64,13 @@ const ThemeHelper = (() => {
     document.documentElement.style.setProperty("--accent", accent);
     document.documentElement.style.setProperty("--accent-rgb", hexToRgb(accent));
 
+    // PWA theme-color Meta-Tag dynamisch an aktives Theme anpassen
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      const bgColor = getComputedStyle(document.documentElement).getPropertyValue("--bg-base").trim();
+      if (bgColor) metaTheme.setAttribute("content", bgColor);
+    }
+
     document.body.dataset.layout = layout;
     document.body.dataset.tileSize = settings.tile_size || "medium";
     document.body.dataset.columns = settings.columns || "auto";
@@ -257,6 +264,15 @@ const ThemeHelper = (() => {
     document.addEventListener("DOMContentLoaded", initGlobalBlockCaret);
   } else {
     initGlobalBlockCaret();
+  }
+
+  // PWA Service Worker registrieren
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        // Ignorieren, falls Browser/HTTP-Umgebung keinen SW zulässt
+      });
+    });
   }
 
   function stringToHue(str) {

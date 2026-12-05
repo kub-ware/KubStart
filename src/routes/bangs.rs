@@ -62,6 +62,7 @@ pub async fn get_healthchecks(
 }
 
 pub async fn refresh_healthchecks(
+    _auth: AdminAuth,
     State(state): State<AppState>,
 ) -> Json<HashMap<i64, LinkHealthStatus>> {
     state.health.run_once(&state.db).await;

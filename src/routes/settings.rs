@@ -30,5 +30,6 @@ pub async fn import_data(
     Json(payload): Json<ExportPayload>,
 ) -> AppResult<Json<Value>> {
     state.db.import_all(payload)?;
+    state.health.trigger_refresh();
     Ok(Json(json!({ "ok": true })))
 }
